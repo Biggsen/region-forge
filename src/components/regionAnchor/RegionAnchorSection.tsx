@@ -148,7 +148,7 @@ export function RegionAnchorSection({
                       </svg>
                     </button>
                     {expandedPlacedList && (
-                      <div className="bg-gray-800/50 px-3 py-2 border-t border-gray-600 max-h-48 overflow-y-auto">
+                      <div className="bg-gray-800/50 px-3 py-2 border-t border-gray-600 max-h-96 overflow-y-auto">
                         <ul className="space-y-1.5 text-sm">
                           {placedRegions.map(region => {
                             const anchor = getAnchor(region)!
