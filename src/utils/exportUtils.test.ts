@@ -158,6 +158,57 @@ describe('buildRegionsMetaRoot', () => {
     expect(mainEnd.discover.method).toBe('on_enter')
   })
 
+  it('exports activation items on heart, nerve, and soul rows', () => {
+    const root = buildRegionsMetaRoot({
+      ...baseParams,
+      dimension: 'overworld',
+      regions: [
+        baseRegion({
+          centerPoint: { x: 1, z: 2 },
+          nervePoint: { x: 3, z: 4 },
+          soulPoint: { x: 5, z: 6 },
+          heartActivation: { itemId: 'spore_blossom' },
+          nerveActivation: { itemId: 'tnt' },
+          soulActivation: { itemId: 'not_in_catalogue' },
+          minecraftItems: [{ id: 'diamond', name: 'diamond' }],
+        }),
+      ],
+    })
+    const regions = root!.regions as Array<{
+      id: string
+      kind: string
+      activationItem?: { id: string; name: string }
+      items?: { id: string; name: string }[]
+    }>
+    expect(regions.find(row => row.id === 'heart_of_dradacliff')?.activationItem).toEqual({
+      id: 'spore_blossom',
+      name: 'spore blossom',
+    })
+    expect(regions.find(row => row.id === 'nerve_of_dradacliff')?.activationItem).toEqual({
+      id: 'tnt',
+      name: 'tnt',
+    })
+    expect(regions.find(row => row.id === 'soul_of_dradacliff')?.activationItem).toEqual({
+      id: 'not_in_catalogue',
+      name: 'not_in_catalogue',
+    })
+    const parent = regions.find(row => row.id === 'dradacliff')
+    expect(parent?.activationItem).toBeUndefined()
+    expect(parent?.items).toEqual([{ id: 'diamond', name: 'diamond' }])
+  })
+
+  it('omits activationItem when the AMP has no assignment', () => {
+    const root = buildRegionsMetaRoot({
+      ...baseParams,
+      dimension: 'overworld',
+      regions: [baseRegion({ centerPoint: { x: 1, z: 2 } })],
+    })
+    const heart = (root!.regions as Array<{ id: string; activationItem?: unknown }>).find(
+      row => row.id === 'heart_of_dradacliff'
+    )
+    expect(heart?.activationItem).toBeUndefined()
+  })
+
   it('omits soul rows outside the overworld', () => {
     const regions = [baseRegion({ soulPoint: { x: 12, z: 34, y: 56 } })]
     const nether = buildRegionsMetaRoot({

@@ -19,6 +19,16 @@ export const STRUCTURE_TYPES = {
 
 export type StructureType = typeof STRUCTURE_TYPES[keyof typeof STRUCTURE_TYPES]
 
+/** Item, structure and clues bound to one placed AMP. Either id may stand alone; the record is omitted when both ids are absent. */
+export type AmpActivation = {
+  itemId?: string
+  structureId?: string
+  locationClue?: string
+  activationClue?: string
+}
+
+export type AmpKind = 'heart' | 'nerve' | 'soul'
+
 export type Region = {
   id: string
   name: string
@@ -31,6 +41,12 @@ export type Region = {
   nervePoint?: { x: number; z: number; y?: number } | null
   /** Optional soul anchor (parallel to nerve); separate WG soul_of_* cuboid when exported. Overworld only. */
   soulPoint?: { x: number; z: number; y?: number } | null
+  /** Activation item for the placed heart. Cleared when `centerPoint` is removed. */
+  heartActivation?: AmpActivation | null
+  /** Activation item for the placed nerve. Cleared when `nervePoint` is removed. */
+  nerveActivation?: AmpActivation | null
+  /** Activation item for the placed soul. Cleared when `soulPoint` is removed. */
+  soulActivation?: AmpActivation | null
   labelPosition?: { x: number; z: number } | null
   subregions?: Subregion[]
   challengeLevel?: ChallengeLevel

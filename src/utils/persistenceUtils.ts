@@ -1,4 +1,5 @@
 import { MapState, Region, HighlightMode, StructureType, STRUCTURE_TYPES } from '../types'
+import { clearDanglingLocationClues, normalizeAmpActivation } from './ampActivationUtils'
 import { validateImageDimensions } from './imageValidation'
 
 export interface ImageDetails {
@@ -44,16 +45,20 @@ export type AdvancedPanelSectionsState = {
   isMinecraftDataExpanded: boolean
   isRegionThemeExpanded: boolean
   isLoreInstructionsExpanded: boolean
+  isAmpActivationExpanded: boolean
 }
 
 /** Pre–Phase-1 `structureType` string; normalize to `STRUCTURE_TYPES.JUNGLE_TEMPLE` on load. */
 const LEGACY_JUNGLE_PYRAMID_STRUCTURE_TYPE = 'jungle_pyramid'
 
 export function migrateRegionsForLegacyStructureIds(regions: Region[]): Region[] {
-  return regions.map(region => ({
+  const migrated = regions.map(region => ({
     ...region,
     nervePoint: region.nervePoint ?? null,
     soulPoint: region.soulPoint ?? null,
+    heartActivation: normalizeAmpActivation(region.heartActivation),
+    nerveActivation: normalizeAmpActivation(region.nerveActivation),
+    soulActivation: normalizeAmpActivation(region.soulActivation),
     subregions: region.subregions?.map(sub => {
       if (sub.type !== 'structure') return sub
       const st = sub.structureType as string | undefined
@@ -63,6 +68,7 @@ export function migrateRegionsForLegacyStructureIds(regions: Region[]): Region[]
       return sub
     }),
   }))
+  return clearDanglingLocationClues(migrated)
 }
 
 export const YAML_RELEASES_STORAGE_KEY = 'mc-region-maker-yaml-releases'
@@ -463,6 +469,7 @@ export function loadAdvancedPanelSectionsState(defaultState: AdvancedPanelSectio
       isMinecraftDataExpanded: typeof parsed.isMinecraftDataExpanded === 'boolean' ? parsed.isMinecraftDataExpanded : defaultState.isMinecraftDataExpanded,
       isRegionThemeExpanded: typeof parsed.isRegionThemeExpanded === 'boolean' ? parsed.isRegionThemeExpanded : defaultState.isRegionThemeExpanded,
       isLoreInstructionsExpanded: typeof parsed.isLoreInstructionsExpanded === 'boolean' ? parsed.isLoreInstructionsExpanded : defaultState.isLoreInstructionsExpanded,
+      isAmpActivationExpanded: typeof parsed.isAmpActivationExpanded === 'boolean' ? parsed.isAmpActivationExpanded : defaultState.isAmpActivationExpanded,
     }
   } catch (error) {
     console.error('Failed to load advanced panel sections state:', error)

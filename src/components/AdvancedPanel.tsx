@@ -21,6 +21,7 @@ import { copySubregionTpToClipboard } from '../utils/anchorClipboardUtils'
 import { findDuplicateRegionIds, findParentRegion } from '../utils/villageUtils'
 import { RegionAnchorSection } from './regionAnchor/RegionAnchorSection'
 import { HEART_ANCHOR_CONFIG, NERVE_ANCHOR_CONFIG, SOUL_ANCHOR_CONFIG } from './regionAnchor/regionAnchorConfig'
+import { AmpActivationSection } from './ampActivation/AmpActivationSection'
 import { formatRegionLore } from '../utils/loreInstructionsUtils'
 import { MinecraftItemPicker } from './MinecraftItemPicker'
 import { ClearDataModal } from './ClearDataModal'
@@ -62,6 +63,7 @@ const DEFAULT_ADVANCED_PANEL_SECTIONS = {
   isMinecraftDataExpanded: false,
   isRegionThemeExpanded: false,
   isLoreInstructionsExpanded: false,
+  isAmpActivationExpanded: false,
 }
 
 export function AdvancedPanel() {
@@ -110,6 +112,7 @@ export function AdvancedPanel() {
   const [isMinecraftDataExpanded, setIsMinecraftDataExpanded] = useState(savedSectionState.isMinecraftDataExpanded)
   const [isRegionThemeExpanded, setIsRegionThemeExpanded] = useState(savedSectionState.isRegionThemeExpanded)
   const [isLoreInstructionsExpanded, setIsLoreInstructionsExpanded] = useState(savedSectionState.isLoreInstructionsExpanded)
+  const [isAmpActivationExpanded, setIsAmpActivationExpanded] = useState(savedSectionState.isAmpActivationExpanded)
   const [loreSimplerMode, setLoreSimplerMode] = useState(false)
   const [expandedRegionCategories, setExpandedRegionCategories] = useState<Set<string>>(new Set())
   const [expandedWorldCategories, setExpandedWorldCategories] = useState<Set<string>>(new Set())
@@ -140,6 +143,7 @@ export function AdvancedPanel() {
       isMinecraftDataExpanded,
       isRegionThemeExpanded,
       isLoreInstructionsExpanded,
+      isAmpActivationExpanded,
     })
   }, [
     isOtherRegionTypesExpanded,
@@ -157,6 +161,7 @@ export function AdvancedPanel() {
     isMinecraftDataExpanded,
     isRegionThemeExpanded,
     isLoreInstructionsExpanded,
+    isAmpActivationExpanded,
   ])
 
   const toggleRegionCategory = (key: string) => {
@@ -2207,6 +2212,11 @@ export function AdvancedPanel() {
           expanded={isRegionSoulsExpanded}
           onToggleExpanded={() => setIsRegionSoulsExpanded(v => !v)}
           availableRegions={availableRegions}
+        />
+
+        <AmpActivationSection
+          expanded={isAmpActivationExpanded}
+          onToggleExpanded={() => setIsAmpActivationExpanded(v => !v)}
         />
 
         {availableRegions.length === 0 && (

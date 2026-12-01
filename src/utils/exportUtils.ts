@@ -1,4 +1,5 @@
-import { Region, MapState, StructureType, STRUCTURE_TYPES } from '../types'
+import { Region, MapState, StructureType, STRUCTURE_TYPES, type AmpActivation } from '../types'
+import { getCatalogueItem } from './minecraftUtils'
 import { getEffectiveMapImage } from './mapStateUtils'
 import { scanBiomes } from './biomeScanner'
 import { generateRegionYAML } from './polygonUtils'
@@ -556,6 +557,8 @@ function getStandardWorldName(dimension: 'overworld' | 'nether' | 'end'): string
 
 export type RegionsMetaCoords = { x: number; z: number; y?: number }
 
+export type RegionsMetaActivationItem = { id: string; name: string }
+
 export type RegionsMetaRegionRow = {
   id: string
   world: string
@@ -566,8 +569,18 @@ export type RegionsMetaRegionRow = {
   biomes?: { biome: string; percentage: number }[]
   category?: string
   items?: { id: string; name: string }[]
+  activationItem?: RegionsMetaActivationItem
   theme?: { a: string; b: string }[]
   description?: string
+}
+
+/** Catalogue id and display name for an AMP activation item. Omitted when unset. */
+export function metaActivationItem(
+  activation: AmpActivation | null | undefined
+): RegionsMetaActivationItem | undefined {
+  const itemId = activation?.itemId?.trim()
+  if (!itemId) return undefined
+  return { id: itemId, name: getCatalogueItem(itemId)?.name ?? itemId }
 }
 
 /** Block coords for regions-meta §3.9; omits `y` when unset. */
@@ -671,6 +684,8 @@ export function buildRegionsMetaRoot(params: BuildRegionsMetaParams): Record<str
       }
       const heartCoords = metaCoordsFromAnchor(region.centerPoint)
       if (heartCoords) heartRow.coords = heartCoords
+      const heartItem = metaActivationItem(region.heartActivation)
+      if (heartItem) heartRow.activationItem = heartItem
       metaRegions.push(heartRow)
     }
 
@@ -683,6 +698,8 @@ export function buildRegionsMetaRoot(params: BuildRegionsMetaParams): Record<str
       }
       const nerveCoords = metaCoordsFromAnchor(region.nervePoint)
       if (nerveCoords) nerveRow.coords = nerveCoords
+      const nerveItem = metaActivationItem(region.nerveActivation)
+      if (nerveItem) nerveRow.activationItem = nerveItem
       metaRegions.push(nerveRow)
     }
 
@@ -695,6 +712,8 @@ export function buildRegionsMetaRoot(params: BuildRegionsMetaParams): Record<str
       }
       const soulCoords = metaCoordsFromAnchor(region.soulPoint)
       if (soulCoords) soulRow.coords = soulCoords
+      const soulItem = metaActivationItem(region.soulActivation)
+      if (soulItem) soulRow.activationItem = soulItem
       metaRegions.push(soulRow)
     }
 

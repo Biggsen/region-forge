@@ -7,10 +7,43 @@ export const MINECRAFT_CATEGORIES = [
   'deep dark', 'archaeology', 'ice', 'dyed', 'discs'
 ] as const
 
-type MinecraftItemEntry = { name: string; category: string; stack: number }
+type MinecraftItemEntry = { name: string; category: string; stack: number | string; unit_buy?: unknown }
 type MinecraftItemsRecord = Record<string, MinecraftItemEntry>
 
-const items = minecraftItemsData as MinecraftItemsRecord
+const items = minecraftItemsData as unknown as MinecraftItemsRecord
+
+export type MinecraftCatalogueItem = {
+  id: string
+  name: string
+  unitBuy?: number
+}
+
+/** A catalogue price is usable only when the export stored a finite number. */
+export function isValidUnitBuy(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value)
+}
+
+const catalogueItems = (() => {
+  const list: MinecraftCatalogueItem[] = []
+  for (const [id, entry] of Object.entries(items)) {
+    if (id === '_export_metadata' || !entry?.name) continue
+    const item: MinecraftCatalogueItem = { id, name: entry.name }
+    if (isValidUnitBuy(entry.unit_buy)) item.unitBuy = entry.unit_buy
+    list.push(item)
+  }
+  list.sort((a, b) => a.name.localeCompare(b.name))
+  return list
+})()
+
+const catalogueById = new Map(catalogueItems.map(item => [item.id, item]))
+
+export function getCatalogueItems(): MinecraftCatalogueItem[] {
+  return catalogueItems
+}
+
+export function getCatalogueItem(id: string): MinecraftCatalogueItem | undefined {
+  return catalogueById.get(id)
+}
 
 function shuffle<T>(arr: T[]): T[] {
   const copy = [...arr]
@@ -45,13 +78,7 @@ export type MinecraftRegionData = {
   items: { id: string; name: string }[]
 }
 
-const allItemsList = (() => {
-  const list: { id: string; name: string }[] = []
-  for (const [id, entry] of Object.entries(items)) {
-    if (entry?.name) list.push({ id, name: entry.name })
-  }
-  return list.sort((a, b) => a.name.localeCompare(b.name))
-})()
+const allItemsList = catalogueItems.map(({ id, name }) => ({ id, name }))
 
 export function getAllItems(): { id: string; name: string }[] {
   return allItemsList

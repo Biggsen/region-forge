@@ -45,6 +45,7 @@ Each element describes one region. Order is preserved for display; mc-plugin-man
 | `biomes` | array  | No       | Biome breakdown for this region (from map scan). See §3.6. Present for `kind: region` or `kind: water` when a biome map is available. Omitted for `kind: structure`. |
 | `category` | string | No     | Minecraft item category (e.g. `ores`, `stone`, `wood`, `food`). Used for economy plugins or discovery rewards. VZ price guide categories. |
 | `items`  | array  | No       | Up to 3 Minecraft items for this region. See §3.7. Used for economy plugins or discovery rewards. VZ price guide item IDs. |
+| `activationItem` | object | No | Single activation item for a placed AMP. See §3.10. Present on `kind: heart`, `nerve`, and `soul` when Region Forge has assigned one. Distinct from `items`. |
 | `theme`  | array  | No       | Up to 3 theme pairs (A + B) for narrative flavor. See §3.8. Storyteller's Automaton table. |
 | `description` | string | No   | Free-form description of the region. Used for display, quest hooks, or discovery text. mc-plugin-manager may use this for region lore or UI. May be multiline; Region Forge exports as YAML literal block scalar (`|`) to preserve line breaks. |
 | `coords` | object | No       | Canonical block position for this region in the export world. See §3.9. Region Forge should export on `kind: village`, `heart`, `nerve`, `soul`, and `structure` when a navigation anchor is known. |
@@ -181,6 +182,17 @@ Region Forge should export `coords` on regions where players need a fixed point 
 | `z`   | number | **Yes**  | Block Z coordinate. |
 
 Omitted regions are skipped by consumers that require coordinates (e.g. random compass rewards in MyCommand). Unknown keys inside `coords` are ignored.
+
+### 3.10 `activationItem` (object, optional)
+
+The Minecraft item that activates this AMP. Region Forge exports it on **`kind: heart`**, **`kind: nerve`**, and **`kind: soul`** when that AMP has an assignment. Omit the field when the AMP is placed but still unassigned. Do not put it on `kind: region`, `water`, `village`, `structure`, or `system`. It is separate from §3.7 `items`, which stays on the parent region for economy and discovery rewards.
+
+| Field  | Type   | Required | Description |
+|--------|--------|----------|-------------|
+| `id`   | string | **Yes**  | Canonical Minecraft item id from the VZ price guide (e.g. `spore_blossom`). |
+| `name` | string | **Yes**  | Display name from the catalogue (e.g. `spore blossom`). If the id is no longer in the catalogue, Region Forge repeats `id`. |
+
+The configured activation price range is not exported. Unknown keys inside `activationItem` are ignored.
 
 ---
 
@@ -336,6 +348,9 @@ regions:
       x: 224
       y: 99
       z: -848
+    activationItem:
+      id: spore_blossom
+      name: spore blossom
 
   - id: nerve_of_dradacliff
     world: overworld
@@ -346,6 +361,9 @@ regions:
       x: 220
       y: 100
       z: -850
+    activationItem:
+      id: tnt
+      name: tnt
 
   - id: soul_of_dradacliff
     world: overworld
@@ -356,6 +374,9 @@ regions:
       x: 218
       y: 101
       z: -846
+    activationItem:
+      id: cauldron
+      name: cauldron
 
   - id: acornbrook
     world: overworld
@@ -521,6 +542,10 @@ regions:
   - Mc-plugin-manager may warn if `coords` is present on `kind: system` or `kind: water`.  
   - Dimension for generated configs is derived from the region’s `world`, not from a field inside `coords`.
 
+- **`activationItem`**  
+  - Optional, and only meaningful on `kind: heart`, `nerve`, and `soul`. Must be an object with string `id` and `name`. Omit it when that AMP has no activation item. Invalid or partial objects: mc-plugin-manager may warn and treat the AMP as having no activation item.  
+  - This is not the region `items` array (§3.7).
+
 ---
 
 ## 13. Changelog
@@ -548,6 +573,7 @@ regions:
 | 2.7    | §7.1: each `structureFamilies` entry includes **`shortLabel`**, a hard-coded compact plural name for eCore (e.g. `Treasures` beside `Buried Treasures`). Older files may omit it. |
 | 2.8    | **`kind: water`:** new exports use **`discover.method: on_enter`**. Region Forge exports the row as discoverable and does not calculate `total_discovered`; mc-plugin-manager decides progression contribution, and water regions contribute to `total_discovered` through MCPM and ExplorationCore. **`passive`** remains valid for other kinds; it is no longer the water convention (historically it meant no CE/AA discovery output). Importer may still derive stored `recipeId: none` for water; that recipe is not an exclusion from progression. §10 example updated. |
 | 2.9    | Added **`kind: soul`** (e.g. `soul_of_<region>`): overworld-only; Region Forge and valid exports must not emit soul rows for `world: nether` or `world: end`. **`discover.method: on_enter`**. Legacy `recipeId` enum gains `soul` (no `nether_soul` / `end_soul`). §10 example includes a soul row next to its paired nerve. |
+| 3.0    | Added optional **`activationItem`** on `kind: heart`, `nerve`, and `soul` (§3.10): one VZ price-guide item (`id`, `name`) for that AMP. Omitted when unassigned. Distinct from region `items`. Format integer stays `1`. |
 
 ---
 

@@ -6,6 +6,7 @@ import { useRegionEditMode } from './useRegionEditMode'
 import { useRegionDrawing } from './useRegionDrawing'
 import { generateId, generateRegionYAML, moveRegionPoints, calculateRegionCenter, warpRegionPoints, resizeRegionPoints, doublePolygonVertices, halvePolygonVertices, simplifyPolygonVertices, splitPolygon, findClosestPointOnPolygonEdge } from '../utils/polygonUtils'
 import { saveRegions, loadRegions, saveSelectedRegion, loadSelectedRegion, migrateRegionsForLegacyStructureIds } from '../utils/persistenceUtils'
+import { applyActivationAssignments, applyClueUpdates, applyStructureAssignments, clearLocationCluesForStructure, regionWithCluesCleared, withAnchorPoint, type ActivationAssignment, type ClueUpdate, type StructureAssignment } from '../utils/ampActivationUtils'
 import { parseVillageCSV, createVillageSubregion, createStructureSubregion, findParentRegion, ANCIENT_CITY_IMPORT_Y, OCEAN_MONUMENT_IMPORT_Y, buildManualStructureSubregion, parseRegionHeartImportRows, parseRegionNerveImportRows, parseRegionSoulImportRows, collectTakenRegionSlugs, subregionRenameRejected } from '../utils/villageUtils'
 import { generateVillageNameByWorldType } from '../utils/nameGenerator'
 
@@ -117,9 +118,12 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
       updates.name = trimmedName
     }
     
-    setRegions(prev => prev.map(region => 
-      region.id === id ? { ...region, ...updates } : region
-    ))
+    setRegions(prev => prev.map(region => {
+      if (region.id !== id) return region
+      const next = { ...region, ...updates }
+      if (updates.name !== undefined && updates.name !== region.name) return regionWithCluesCleared(next)
+      return next
+    }))
     return true // Return true on success
   }, [regions])
 
@@ -471,7 +475,7 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
     setRegions(prev =>
       prev.map(r => {
         const cp = updates.get(r.id)
-        return cp ? { ...r, centerPoint: cp } : r
+        return cp ? withAnchorPoint(r, 'heart', cp) : r
       })
     )
     return results
@@ -501,7 +505,7 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
     setRegions(prev =>
       prev.map(r => {
         const np = updates.get(r.id)
-        return np ? { ...r, nervePoint: np } : r
+        return np ? withAnchorPoint(r, 'nerve', np) : r
       })
     )
     return results
@@ -531,7 +535,7 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
     setRegions(prev =>
       prev.map(r => {
         const sp = updates.get(r.id)
-        return sp ? { ...r, soulPoint: sp } : r
+        return sp ? withAnchorPoint(r, 'soul', sp) : r
       })
     )
     return results
@@ -574,13 +578,16 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
   )
 
   const removeSubregionFromRegion = useCallback((regionId: string, subregionId: string) => {
-    setRegions(prev => prev.map(region => 
-      region.id === regionId 
-        ? { 
-            ...region, 
-            subregions: (region.subregions || []).filter(sub => sub.id !== subregionId) 
-          }
-        : region
+    setRegions(prev => clearLocationCluesForStructure(
+      prev.map(region =>
+        region.id === regionId
+          ? {
+              ...region,
+              subregions: (region.subregions || []).filter(sub => sub.id !== subregionId)
+            }
+          : region
+      ),
+      subregionId
     ))
   }, [])
 
@@ -589,19 +596,24 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
     const takenSlugs = collectTakenRegionSlugs(regions, { subregionId })
     if (subregionRenameRejected(trimmedName, takenSlugs)) return false
 
-    setRegions(prev => prev.map(region =>
-      region.id === regionId
-        ? {
-            ...region,
-            subregions: (region.subregions || []).map(sub => {
-              if (sub.id !== subregionId) return sub
-              const next = { ...sub, name: trimmedName }
-              delete next.nameNeedsReview
-              return next
-            })
-          }
-        : region
-    ))
+    setRegions(prev => {
+      let nameChanged = false
+      const renamed = prev.map(region =>
+        region.id === regionId
+          ? {
+              ...region,
+              subregions: (region.subregions || []).map(sub => {
+                if (sub.id !== subregionId) return sub
+                if (sub.name.trim() !== trimmedName) nameChanged = true
+                const next = { ...sub, name: trimmedName }
+                delete next.nameNeedsReview
+                return next
+              })
+            }
+          : region
+      )
+      return nameChanged ? clearLocationCluesForStructure(renamed, subregionId) : renamed
+    })
     return true
   }, [regions])
 
@@ -729,11 +741,23 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
     })
   }, [])
 
+  const setAmpActivations = useCallback((assignments: ActivationAssignment[]) => {
+    setRegions(prev => applyActivationAssignments(prev, assignments))
+  }, [])
+
+  const setAmpStructures = useCallback((assignments: StructureAssignment[]) => {
+    setRegions(prev => applyStructureAssignments(prev, assignments))
+  }, [])
+
+  const setAmpClues = useCallback((updates: ClueUpdate[]) => {
+    setRegions(prev => applyClueUpdates(prev, updates))
+  }, [])
+
   const setCustomCenterPoint = useCallback((regionId: string, centerPoint: { x: number; z: number; y?: number } | null) => {
     setRegions(prev =>
       prev.map(region => {
         if (region.id !== regionId) return region
-        if (centerPoint === null) return { ...region, centerPoint: null }
+        if (centerPoint === null) return withAnchorPoint(region, 'heart', null)
         const prevHeart = region.centerPoint
         const next: { x: number; z: number; y?: number } = {
           x: centerPoint.x,
@@ -744,7 +768,7 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
         } else if (prevHeart?.y !== undefined) {
           next.y = prevHeart.y
         }
-        return { ...region, centerPoint: next }
+        return withAnchorPoint(region, 'heart', next)
       })
     )
   }, [])
@@ -784,7 +808,7 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
     setRegions(prev =>
       prev.map(region => {
         if (region.id !== regionId) return region
-        if (nervePoint === null) return { ...region, nervePoint: null }
+        if (nervePoint === null) return withAnchorPoint(region, 'nerve', null)
         const prevNerve = region.nervePoint
         const next: { x: number; z: number; y?: number } = {
           x: nervePoint.x,
@@ -795,7 +819,7 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
         } else if (prevNerve?.y !== undefined) {
           next.y = prevNerve.y
         }
-        return { ...region, nervePoint: next }
+        return withAnchorPoint(region, 'nerve', next)
       })
     )
   }, [])
@@ -835,7 +859,7 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
     setRegions(prev =>
       prev.map(region => {
         if (region.id !== regionId) return region
-        if (soulPoint === null) return { ...region, soulPoint: null }
+        if (soulPoint === null) return withAnchorPoint(region, 'soul', null)
         const prevSoul = region.soulPoint
         const next: { x: number; z: number; y?: number } = {
           x: soulPoint.x,
@@ -846,7 +870,7 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
         } else if (prevSoul?.y !== undefined) {
           next.y = prevSoul.y
         }
-        return { ...region, soulPoint: next }
+        return withAnchorPoint(region, 'soul', next)
       })
     )
   }, [])
@@ -1035,6 +1059,9 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
     updateVillageSubregionY,
     updateVillageSubregionHeight,
     regenerateVillageNames,
+    setAmpActivations,
+    setAmpStructures,
+    setAmpClues,
     setCustomCenterPoint,
     setCustomNervePoint,
     setCustomSoulPoint,
