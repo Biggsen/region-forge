@@ -27,7 +27,7 @@ This document defines the `regions-meta.yml` format. **Region Forge** should exp
 
 Unknown top-level keys are ignored. Mc-plugin-manager does not require `onboarding`, `spawnCenter`, `levelledMobs`, or `structureFamilies` to be present; if missing, it uses defaults or leaves those areas unset. `regions` is required.
 
-The integer in `format` is the YAML contract Mc-plugin-manager checks. The revision numbers in §13 are documentation revisions. The current documentation revision is **3.1**, and revision 3.1 files still use `format: 1`.
+The integer in `format` is the YAML contract Mc-plugin-manager checks. The revision numbers in §13 are documentation revisions. The current documentation revision is **3.2**, and revision 3.2 files still use `format: 1`.
 
 ---
 
@@ -201,23 +201,21 @@ The configured activation price range is not exported. Unknown keys inside `acti
 
 ### 3.11 AMP structure and clues (optional)
 
-Region Forge may add these fields on **`kind: heart`**, **`kind: nerve`**, and **`kind: soul`**, beside `activationItem`. Omit a field when its condition is not met. Do not export `null` or an empty string. Do not repeat the structure's name, type, or coordinates on the AMP row.
+Region Forge may add these fields on **`kind: heart`**, **`kind: nerve`**, and **`kind: soul`**, beside `activationItem`. Omit a field when its condition is not met. Do not export `null` or an empty string. Do not add separate fields for the structure's name, type, or coordinates on the AMP row. A clue string may still name the structure.
 
 | Field | Type | Export when |
 |-------|------|-------------|
-| `activationStructure` | string | The stored structure assignment resolves to a structure in this export's region list. The matching `kind: structure` row may be absent from the file. |
+| `activationStructure` | string | The stored structure assignment still resolves to a structure in the project. |
 | `locationClue` | string | `activationStructure` is exported and the location clue is non-empty after trimming. |
 | `activationClue` | string | `activationItem` is exported and the activation clue is non-empty after trimming. |
 
-`locationClue` requires `activationStructure`. `activationClue` requires `activationItem`. A location clue has no dependence on an activation item, and an activation clue has no dependence on a resolved structure. Omit a field when its condition is not met. Do not export `null` or an empty string.
+`locationClue` requires `activationStructure`. `activationClue` requires `activationItem`. A location clue has no dependence on an activation item, and an activation clue has no dependence on a structure row being present in the file.
 
-`activationStructure` is a same-world reference. It is the exported region id of a structure in the region list for this file, and it belongs to the AMP row's `world`, which matches the file's root `world`. Mc-plugin-manager resolves it against that world's structure records. A missing `kind: structure` row leaves the lookup in the same world.
+`activationStructure` is the exported region id of that structure, produced by the same function that names `kind: structure` rows and WorldGuard structure keys (`yamlSubregionRegionId`). For a structure stored internally as `structure_ocean_ruin_99` and displayed as Lost Coralreach, the value is `lost_coralreach`. When a `kind: structure` row or a WorldGuard region key is present, the string matches that id. A clue may be multiline; Region Forge exports it as a YAML literal block scalar (`|`), the same way as `description`.
 
-Hearts may carry `activationStructure` in an overworld, nether, or end export when the assignment resolves in that export. Nerve and soul rows exist only in overworld exports, so their `activationStructure` values appear only there.
+An `activationStructure` reference may be present even when the corresponding structure metadata row is absent. In particular, Nether heart rows may carry an `activationStructure` reference although Nether exports never include `kind: structure` rows. The row can also be absent when structure markers are toggled off or the structure's parent region is disabled. The AMP row still carries the id.
 
-The id is produced by the same function that names `kind: structure` rows and WorldGuard structure keys (`yamlSubregionRegionId`). For a structure stored internally as `structure_ocean_ruin_99` and displayed as Lost Coralreach, the value is `lost_coralreach`.
-
-That string matches the structure row's `id` in this file and the WorldGuard region key in `regions.yml` when those entries are present. The structure row can be absent here when structure markers are toggled off, the export world is `nether`, or the structure's parent region is disabled. The AMP row still carries the id. `activationItem` stays an object with `id` and `name` (§3.10). A clue may be multiline; Region Forge exports it as a YAML literal block scalar (`|`), the same way as `description`.
+The reference remains scoped to the file's world. It belongs to the AMP row's `world`, which matches the file's root `world`. Consumers must tolerate unresolved structure references and must not attempt cross-world resolution. Hearts may carry the reference in an overworld, nether, or end export. Nerve and soul rows exist only in overworld exports, so their references appear only there.
 
 ---
 
@@ -514,7 +512,7 @@ regions:
 
 - **`format`**  
   - If `format` is not `1`, mc-plugin-manager should reject the file with a clear error.  
-  - `format` is the YAML integer. Documentation revision 3.1 still uses `format: 1`. Revision numbers in §13 are not a second format field.
+  - `format` is the YAML integer. Documentation revision 3.2 still uses `format: 1`. Revision numbers in §13 are not a second format field.
 
 - **`world`**  
   - Required. If missing, reject.  
@@ -575,8 +573,9 @@ regions:
   - This is not the region `items` array (§3.7).
 
 - **`activationStructure`, `locationClue`, and `activationClue`**  
-  - Optional, and only meaningful on `kind: heart`, `nerve`, and `soul`. `activationStructure` is a same-world reference: the exported structure region id in this file's `world` (§3.11), the same string as a `kind: structure` row `id` and the WorldGuard structure key when those entries exist. Resolve it against that world's structure records. Omit it when the assignment does not resolve in this export. The matching structure row need not appear in the same file, and a missing row stays in the same world. Hearts may carry it in an overworld, nether, or end file. Nerve and soul rows exist only in overworld files.  
-  - `locationClue` requires `activationStructure`. Omit `locationClue` unless that structure resolves and the text is non-empty after trimming.  
+  - Optional, and only meaningful on `kind: heart`, `nerve`, and `soul`. `activationStructure` is the exported structure region id (§3.11), the same string as a `kind: structure` row `id` and the WorldGuard structure key when those entries exist. The reference may be present when the matching `kind: structure` row is absent. Nether heart rows may carry it although Nether exports never include `kind: structure` rows. The row can also be absent when structure markers are toggled off or the structure's parent region is disabled.  
+  - The reference stays scoped to the file's `world`. Consumers must tolerate an unresolved reference and must not resolve it against another world's regions. Hearts may carry it in an overworld, nether, or end file. Nerve and soul rows exist only in overworld files.  
+  - `locationClue` requires `activationStructure`. Omit `locationClue` unless `activationStructure` is exported and the text is non-empty after trimming.  
   - `activationClue` requires `activationItem`. Omit `activationClue` unless an activation item is assigned and the text is non-empty after trimming.  
   - Empty strings and `null` are not valid exports. Omit each field when its condition is not met.
 
@@ -584,7 +583,7 @@ regions:
 
 ## 13. Changelog
 
-The version column is the documentation revision. It is separate from the YAML `format` integer. Every revision in this table, including **3.1**, uses `format: 1`.
+The version column is the documentation revision. It is separate from the YAML `format` integer. Every revision in this table, including **3.2**, uses `format: 1`.
 
 | Version | Notes |
 |--------|-------|
@@ -610,6 +609,7 @@ The version column is the documentation revision. It is separate from the YAML `
 | 2.9    | Added **`kind: soul`** (e.g. `soul_of_<region>`): overworld-only; Region Forge and valid exports must not emit soul rows for `world: nether` or `world: end`. **`discover.method: on_enter`**. Legacy `recipeId` enum gains `soul` (no `nether_soul` / `end_soul`). §10 example includes a soul row next to its paired nerve. |
 | 3.0    | Added optional **`activationItem`** on `kind: heart`, `nerve`, and `soul` (§3.10): one VZ price-guide item (`id`, `name`) for that AMP. Omitted when unassigned. Distinct from region `items`. Format integer stays `1`. |
 | 3.1    | Added optional **`activationStructure`**, **`locationClue`**, and **`activationClue`** on `kind: heart`, `nerve`, and `soul` (§3.11). `activationStructure` is a same-world structure id scoped to the file's `world`; the matching structure row may be absent. `locationClue` requires `activationStructure`. `activationClue` requires `activationItem`. Each field is omitted when its condition is not met. Format integer stays `1`. |
+| 3.2    | §3.11 and §12: an `activationStructure` reference may be present when the structure metadata row is absent. Nether heart rows may carry one although Nether exports never include `kind: structure` rows. The reference stays scoped to the file's world. Consumers tolerate unresolved references and do not resolve them across worlds. Export behaviour is unchanged. Format integer stays `1`. |
 
 ---
 
