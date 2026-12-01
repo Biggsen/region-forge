@@ -9,7 +9,7 @@ This document defines the `regions-meta.yml` format. **Region Forge** should exp
 - **Filename:** `regions-meta.yml` (or any name; mc-plugin-manager will accept it via file picker)
 - **Format:** YAML
 - **Encoding:** UTF-8
-- **Root:** Single mapping with required `format` and `world`, and optional sections: `regions`, `onboarding`, `spawnCenter`, `levelledMobs`, `structureFamilies`
+- **Root:** Single mapping with required `format`, `world`, and `regions`, and optional sections: `onboarding`, `spawnCenter`, `levelledMobs`, `structureFamilies`
 
 ---
 
@@ -17,7 +17,7 @@ This document defines the `regions-meta.yml` format. **Region Forge** should exp
 
 | Field        | Type   | Required | Description |
 |-------------|--------|----------|-------------|
-| `format`    | integer| **Yes**  | Schema version. Use `1`. Mc-plugin-manager rejects other values. |
+| `format`    | integer| **Yes**  | YAML format integer. Use `1`. Mc-plugin-manager rejects other values. This is not the documentation revision in §13. |
 | `world`     | string | **Yes**  | The world this export represents. Typically `overworld`, `nether`, or `end`. All `regions[].world` should match this value. |
 | `regions`   | array  | **Yes**  | List of region objects. See §3. |
 | `onboarding`| object | No       | First-join teleport and start region. See §4. |
@@ -25,7 +25,9 @@ This document defines the `regions-meta.yml` format. **Region Forge** should exp
 | `levelledMobs` | object | No     | LevelledMobs bands and village strategy. See §6. |
 | `structureFamilies` | object | No | Labels and AA counter names for **structure** regions (POIs). See §7. Should be present when any region has `kind: structure`. |
 
-Unknown top-level keys are ignored. Mc-plugin-manager does not require `onboarding`, `spawnCenter`, `levelledMobs`, or `structureFamilies` to be present; if missing, it uses defaults or leaves those areas unset.
+Unknown top-level keys are ignored. Mc-plugin-manager does not require `onboarding`, `spawnCenter`, `levelledMobs`, or `structureFamilies` to be present; if missing, it uses defaults or leaves those areas unset. `regions` is required.
+
+The integer in `format` is the YAML contract Mc-plugin-manager checks. The revision numbers in §13 are documentation revisions. The current documentation revision is **3.1**, and revision 3.1 files still use `format: 1`.
 
 ---
 
@@ -46,6 +48,9 @@ Each element describes one region. Order is preserved for display; mc-plugin-man
 | `category` | string | No     | Minecraft item category (e.g. `ores`, `stone`, `wood`, `food`). Used for economy plugins or discovery rewards. VZ price guide categories. |
 | `items`  | array  | No       | Up to 3 Minecraft items for this region. See §3.7. Used for economy plugins or discovery rewards. VZ price guide item IDs. |
 | `activationItem` | object | No | Single activation item for a placed AMP. See §3.10. Present on `kind: heart`, `nerve`, and `soul` when Region Forge has assigned one. Distinct from `items`. |
+| `activationStructure` | string | No | Exported region id of the structure assigned to this AMP, in this file's world. See §3.11. Present on `kind: heart`, `nerve`, and `soul` when the assignment still resolves. |
+| `locationClue` | string | No | Clue revealed at the AMP, pointing at the assigned structure. See §3.11. |
+| `activationClue` | string | No | Clue revealed at the structure, identifying the activation item. See §3.11. |
 | `theme`  | array  | No       | Up to 3 theme pairs (A + B) for narrative flavor. See §3.8. Storyteller's Automaton table. |
 | `description` | string | No   | Free-form description of the region. Used for display, quest hooks, or discovery text. mc-plugin-manager may use this for region lore or UI. May be multiline; Region Forge exports as YAML literal block scalar (`|`) to preserve line breaks. |
 | `coords` | object | No       | Canonical block position for this region in the export world. See §3.9. Region Forge should export on `kind: village`, `heart`, `nerve`, `soul`, and `structure` when a navigation anchor is known. |
@@ -62,10 +67,10 @@ Unknown keys on a region object are ignored.
 | `heart`  | Region heart (e.g. `heart_of_xyz`). Uses heart-specific crates/counters. Counts toward main exploration metrics. |
 | `nerve`  | Region nerve (e.g. `nerve_of_xyz`). Parallel gameplay anchor to a heart; consumer plugins may treat it like a heart or separately. Use **`discover.method: on_enter`** (same convention as `heart`). **Overworld only:** Region Forge emits `kind: nerve` rows only when the export `world` is `overworld`. Nether and End exports must not include nerve rows (there is no `nether_nerve` / `end_nerve` split in this schema). |
 | `soul`   | Region soul (e.g. `soul_of_xyz`). Parallel gameplay anchor to a heart and a nerve; consumer plugins may treat it like a heart or separately. Use **`discover.method: on_enter`** (same convention as `heart`). **Overworld only:** Region Forge emits `kind: soul` rows only when the export `world` is `overworld`. Nether and End exports must not include soul rows (there is no `nether_soul` / `end_soul` split in this schema). |
-| `structure` | WorldGen / POI footprint (ancient city, desert well, igloo, etc.). **Does not** count toward main exploration totals. Uses separate AA counters, CE rules, and TAB scoreboard lines defined via `structureFamilies` and `structureType`. Display strings are derived from `id` (unique snake_case ids). |
+| `structure` | WorldGen / POI footprint (ancient city, desert well, igloo, etc.). **Does not** count toward main exploration totals. Uses separate AA counters, CE rules, and TAB scoreboard lines defined via `structureFamilies` and `structureType`. Display strings are derived from `id` (unique snake_case ids). Region Forge emits `kind: structure` rows for **overworld and end** when structure markers are included and the parent region is enabled. Nether exports omit `kind: structure` rows. |
 | `water` | Large water body (ocean, sea, lake). Discoverable: use **`discover.method: on_enter`**. Region Forge exports the row and does not calculate `total_discovered`; mc-plugin-manager decides its contribution to progression. Water regions contribute to `total_discovered` through MCPM and ExplorationCore. Live WorldGuard region for **LevelledMobs** `regionBands` and TAB region-name difficulty coloring when bands are set. Optional metadata (`biomes`, `description`, `theme`, etc.) is allowed. **Overworld only:** Region Forge emits `kind: water` rows only when the export `world` is `overworld`. Nether and End exports must not include water rows. |
 
-When `kind` is `structure`, **`structureType` is required** and must be one of the keys in `structureFamilies` for this export.
+When `kind` is `structure`, **`structureType` is required** and must be one of the keys in `structureFamilies` for this export. Region Forge writes these rows for overworld and end. A nether export has no `kind: structure` rows.
 
 When `kind` is `water`, **`structureType` must be omitted**, the file’s root `world` must be `overworld`, and **`discover.method` should be `on_enter`**. Region Forge exports the row as discoverable and does not calculate `total_discovered`.
 
@@ -194,6 +199,26 @@ The Minecraft item that activates this AMP. Region Forge exports it on **`kind: 
 
 The configured activation price range is not exported. Unknown keys inside `activationItem` are ignored.
 
+### 3.11 AMP structure and clues (optional)
+
+Region Forge may add these fields on **`kind: heart`**, **`kind: nerve`**, and **`kind: soul`**, beside `activationItem`. Omit a field when its condition is not met. Do not export `null` or an empty string. Do not repeat the structure's name, type, or coordinates on the AMP row.
+
+| Field | Type | Export when |
+|-------|------|-------------|
+| `activationStructure` | string | The stored structure assignment resolves to a structure in this export's region list. The matching `kind: structure` row may be absent from the file. |
+| `locationClue` | string | `activationStructure` is exported and the location clue is non-empty after trimming. |
+| `activationClue` | string | `activationItem` is exported and the activation clue is non-empty after trimming. |
+
+`locationClue` requires `activationStructure`. `activationClue` requires `activationItem`. A location clue has no dependence on an activation item, and an activation clue has no dependence on a resolved structure. Omit a field when its condition is not met. Do not export `null` or an empty string.
+
+`activationStructure` is a same-world reference. It is the exported region id of a structure in the region list for this file, and it belongs to the AMP row's `world`, which matches the file's root `world`. Mc-plugin-manager resolves it against that world's structure records. A missing `kind: structure` row leaves the lookup in the same world.
+
+Hearts may carry `activationStructure` in an overworld, nether, or end export when the assignment resolves in that export. Nerve and soul rows exist only in overworld exports, so their `activationStructure` values appear only there.
+
+The id is produced by the same function that names `kind: structure` rows and WorldGuard structure keys (`yamlSubregionRegionId`). For a structure stored internally as `structure_ocean_ruin_99` and displayed as Lost Coralreach, the value is `lost_coralreach`.
+
+That string matches the structure row's `id` in this file and the WorldGuard region key in `regions.yml` when those entries are present. The structure row can be absent here when structure markers are toggled off, the export world is `nether`, or the structure's parent region is disabled. The AMP row still carries the id. `activationItem` stays an object with `id` and `name` (§3.10). A clue may be multiline; Region Forge exports it as a YAML literal block scalar (`|`), the same way as `description`.
+
 ---
 
 ## 4. `onboarding` (object, optional)
@@ -270,7 +295,7 @@ Unknown keys in `structureFamilies` are ignored unless referenced by a region.
 | Field   | Type   | Required | Description |
 |---------|--------|----------|-------------|
 | `label` | string | **Yes**  | Plural display label for TAB and UI (e.g. `Ancient Cities`, `Desert Wells`). |
-| `shortLabel` | string | **Yes** | Compact plural name for eCore config (e.g. `Ancient Cities`, `Treasures`). Region Forge hard-codes one per family. Files from before schema 2.7 may omit it. |
+| `shortLabel` | string | **Yes** on current exports | Compact plural name for eCore config (e.g. `Ancient Cities`, `Treasures`). Region Forge hard-codes one per family and always writes it. Files from before documentation revision 2.7 may omit it. Those files still use `format: 1`, so a missing `shortLabel` must be accepted. Importers cannot tell the revisions apart from `format`. |
 | `counter` | string | **Yes** | AA counter key **without** the `Custom.` prefix (e.g. `ancient_cities_found`). Used for `Custom.<counter>` in CE and TAB. |
 
 Unknown keys on each structure family object are ignored (same forward-compatibility rule as region objects in §3.1).
@@ -351,6 +376,9 @@ regions:
     activationItem:
       id: spore_blossom
       name: spore blossom
+    activationStructure: lost_coralreach
+    locationClue: Lost Coralreach contains knowledge of the object that will unlock our installation here.
+    activationClue: It is the blue-green shade known as cyan that matters in the banner selected for the Heart of Dradacliff.
 
   - id: nerve_of_dradacliff
     world: overworld
@@ -462,8 +490,6 @@ levelledMobs:
   regionBands:
     dradacliff: hard
     elfdonia: deadly
-    firekeep: easy
-    laraethia: normal
     northern_sea: severe
 ```
 
@@ -487,7 +513,8 @@ regions:
 ## 12. Validation and Mc-Plugin-Manager Behaviour
 
 - **`format`**  
-  - If `format` is not `1`, mc-plugin-manager should reject the file with a clear error.
+  - If `format` is not `1`, mc-plugin-manager should reject the file with a clear error.  
+  - `format` is the YAML integer. Documentation revision 3.1 still uses `format: 1`. Revision numbers in §13 are not a second format field.
 
 - **`world`**  
   - Required. If missing, reject.  
@@ -529,11 +556,12 @@ regions:
 
 - **`kind: structure` and `structureType`**  
   - If `kind` is `structure`, `structureType` must be set and should appear under `structureFamilies`. Mc-plugin-manager may skip or reject regions that violate this.  
+  - Region Forge emits `kind: structure` rows for overworld and end when structure markers are included and the parent region is enabled. Nether exports omit those rows.  
   - **Denominators** for TAB and AA structure tiers: derive from the **count** of imported regions per `structureType`, not from fixed numbers in `structureFamilies`.
 
 - **`structureFamilies`**  
   - Each `counter` should be a stable snake_case identifier matching the AA custom counter you configure (e.g. `ancient_cities_found`).  
-  - `label` is the plural display name. `shortLabel` is the compact plural name mc-plugin-manager uses when generating eCore config. Human-facing names for individual regions come from **`id`** (formatting rules in mc-plugin-manager).  
+  - `label` is the plural display name. `shortLabel` is the compact plural name mc-plugin-manager uses when generating eCore config. Current Region Forge exports always include `shortLabel`. Files from before documentation revision 2.7 may omit it; accept those files. `format` remains `1` either way. Human-facing names for individual regions come from **`id`** (formatting rules in mc-plugin-manager).  
   - Region Forge emits an entry for **each `structureType` used** in that file (not necessarily every known family).
 
 - **`coords`**  
@@ -546,9 +574,17 @@ regions:
   - Optional, and only meaningful on `kind: heart`, `nerve`, and `soul`. Must be an object with string `id` and `name`. Omit it when that AMP has no activation item. Invalid or partial objects: mc-plugin-manager may warn and treat the AMP as having no activation item.  
   - This is not the region `items` array (§3.7).
 
+- **`activationStructure`, `locationClue`, and `activationClue`**  
+  - Optional, and only meaningful on `kind: heart`, `nerve`, and `soul`. `activationStructure` is a same-world reference: the exported structure region id in this file's `world` (§3.11), the same string as a `kind: structure` row `id` and the WorldGuard structure key when those entries exist. Resolve it against that world's structure records. Omit it when the assignment does not resolve in this export. The matching structure row need not appear in the same file, and a missing row stays in the same world. Hearts may carry it in an overworld, nether, or end file. Nerve and soul rows exist only in overworld files.  
+  - `locationClue` requires `activationStructure`. Omit `locationClue` unless that structure resolves and the text is non-empty after trimming.  
+  - `activationClue` requires `activationItem`. Omit `activationClue` unless an activation item is assigned and the text is non-empty after trimming.  
+  - Empty strings and `null` are not valid exports. Omit each field when its condition is not met.
+
 ---
 
 ## 13. Changelog
+
+The version column is the documentation revision. It is separate from the YAML `format` integer. Every revision in this table, including **3.1**, uses `format: 1`.
 
 | Version | Notes |
 |--------|-------|
@@ -561,8 +597,7 @@ regions:
 | 1.6    | Region Forge exports optional `y` in `spawnCenter` and `onboarding.teleport` (manual value; default 0). |
 | 1.7    | Added `kind: structure`, per-region `structureType`, and root `structureFamilies` (`label`, `counter`). Structure POIs do not count toward main exploration metrics; TAB/AA denominators are derived by counting regions per `structureType` in mc-plugin-manager. `discover.recipeId` is optional; omit in new Region Forge exports (mc-plugin-manager derives when absent). |
 | 1.8    | §3.4 `disabled`: clarified that omitting `recipeId` is the preferred new-export shape; explicit `none` remains valid for legacy files. |
-| 1.9    | §10 full example and §12 validation notes aligned with shipped Region Forge export: no `recipeId` in `discover`; `structureFamilies` lists only types referenced in the example. §3.4: note that Forge omits `recipeId` for all kinds. |
-| 1.9    | §7.1: document that unknown keys on each structure family object are ignored (aligns with §3.1). |
+| 1.9    | §10 full example and §12 validation notes aligned with shipped Region Forge export: no `recipeId` in `discover`; `structureFamilies` lists only types referenced in the example. §3.4: note that Forge omits `recipeId` for all kinds. §7.1: unknown keys on each structure family object are ignored (aligns with §3.1). |
 | 2.0    | Added **`kind: water`** (oceans, seas, lakes): live regions for LM/TAB bands, excluded from main exploration metrics; **`discover.method: passive`** for no CE/AA discovery output; importer derives `recipeId: none`. Extended **`biomes`** to `kind: water`. §6.1: `regionBands` may target water ids. §12: validation notes for unknown kinds and invalid `discover.method`. |
 | 2.1    | §3.2: canonical `structureType` includes **`ocean_ruin`** (and **`woodland_mansion`**, **`swamp_hut`**, **`shipwreck`** for parity with Region Forge). §7.1 example: **`ocean_ruins_found`** counter for Ocean Ruins. |
 | 2.2    | Added **`kind: nerve`** (e.g. `nerve_of_<region>`): overworld-only; Region Forge and valid exports must not emit nerve rows for `world: nether` or `world: end`. §10 example includes a nerve row next to its paired heart. |
@@ -574,6 +609,7 @@ regions:
 | 2.8    | **`kind: water`:** new exports use **`discover.method: on_enter`**. Region Forge exports the row as discoverable and does not calculate `total_discovered`; mc-plugin-manager decides progression contribution, and water regions contribute to `total_discovered` through MCPM and ExplorationCore. **`passive`** remains valid for other kinds; it is no longer the water convention (historically it meant no CE/AA discovery output). Importer may still derive stored `recipeId: none` for water; that recipe is not an exclusion from progression. §10 example updated. |
 | 2.9    | Added **`kind: soul`** (e.g. `soul_of_<region>`): overworld-only; Region Forge and valid exports must not emit soul rows for `world: nether` or `world: end`. **`discover.method: on_enter`**. Legacy `recipeId` enum gains `soul` (no `nether_soul` / `end_soul`). §10 example includes a soul row next to its paired nerve. |
 | 3.0    | Added optional **`activationItem`** on `kind: heart`, `nerve`, and `soul` (§3.10): one VZ price-guide item (`id`, `name`) for that AMP. Omitted when unassigned. Distinct from region `items`. Format integer stays `1`. |
+| 3.1    | Added optional **`activationStructure`**, **`locationClue`**, and **`activationClue`** on `kind: heart`, `nerve`, and `soul` (§3.11). `activationStructure` is a same-world structure id scoped to the file's `world`; the matching structure row may be absent. `locationClue` requires `activationStructure`. `activationClue` requires `activationItem`. Each field is omitted when its condition is not met. Format integer stays `1`. |
 
 ---
 
