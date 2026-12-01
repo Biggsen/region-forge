@@ -1,4 +1,4 @@
-import { Region, MapState, StructureType, STRUCTURE_TYPES, type AmpActivation } from '../types'
+import { Region, MapState, StructureType, STRUCTURE_TYPES, type AmpActivation, type Subregion } from '../types'
 import { getCatalogueItem } from './minecraftUtils'
 import { getEffectiveMapImage } from './mapStateUtils'
 import { scanBiomes } from './biomeScanner'
@@ -528,7 +528,7 @@ function pickStructureFamilies(usedTypes: Set<StructureType>): Record<string, { 
 }
 
 function convertDescriptionToLiteralBlock(yamlStr: string): string {
-  const regex = /^(\s*description:)\s*"((?:[^"\\]|\\.)*)"\s*$/gm
+  const regex = /^(\s*(?:description|locationClue|activationClue):)\s*"((?:[^"\\]|\\.)*)"\s*$/gm
   return yamlStr.replace(regex, (_, prefix, quoted) => {
     const unescaped = quoted
       .replace(/\\n/g, '\n')
@@ -570,8 +570,46 @@ export type RegionsMetaRegionRow = {
   category?: string
   items?: { id: string; name: string }[]
   activationItem?: RegionsMetaActivationItem
+  activationStructure?: string
+  locationClue?: string
+  activationClue?: string
   theme?: { a: string; b: string }[]
   description?: string
+}
+
+function trimmedClue(value: string | undefined): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim()
+  return trimmed === '' ? undefined : trimmed
+}
+
+/** Structures the AMP export can name, including those on disabled parents. Keyed by internal subregion id. */
+function metaStructuresById(regions: Region[]): Map<string, Subregion> {
+  const byId = new Map<string, Subregion>()
+  for (const region of regions) {
+    for (const sub of region.subregions ?? []) {
+      if (sub.type !== 'structure' || byId.has(sub.id)) continue
+      if (!yamlSubregionRegionId(sub)) continue
+      byId.set(sub.id, sub)
+    }
+  }
+  return byId
+}
+
+function assignAmpActivationMeta(
+  row: RegionsMetaRegionRow,
+  activation: AmpActivation | null | undefined,
+  structures: Map<string, Subregion>
+) {
+  const item = metaActivationItem(activation)
+  if (item) row.activationItem = item
+  const structureId = activation?.structureId?.trim()
+  const structure = structureId ? structures.get(structureId) : undefined
+  if (structure) row.activationStructure = yamlSubregionRegionId(structure)
+  const locationClue = trimmedClue(activation?.locationClue)
+  if (structure && locationClue) row.locationClue = locationClue
+  const activationClue = trimmedClue(activation?.activationClue)
+  if (activation?.itemId?.trim() && activationClue) row.activationClue = activationClue
 }
 
 /** Catalogue id and display name for an AMP activation item. Omitted when unset. */
@@ -642,6 +680,7 @@ export function buildRegionsMetaRoot(params: BuildRegionsMetaParams): Record<str
 
   const metaRegions: RegionsMetaRegionRow[] = []
   const usedStructureTypes = new Set<StructureType>()
+  const structuresById = metaStructuresById(regions)
 
   if (hasSpawnRegion) {
     metaRegions.push({
@@ -684,8 +723,7 @@ export function buildRegionsMetaRoot(params: BuildRegionsMetaParams): Record<str
       }
       const heartCoords = metaCoordsFromAnchor(region.centerPoint)
       if (heartCoords) heartRow.coords = heartCoords
-      const heartItem = metaActivationItem(region.heartActivation)
-      if (heartItem) heartRow.activationItem = heartItem
+      assignAmpActivationMeta(heartRow, region.heartActivation, structuresById)
       metaRegions.push(heartRow)
     }
 
@@ -698,8 +736,7 @@ export function buildRegionsMetaRoot(params: BuildRegionsMetaParams): Record<str
       }
       const nerveCoords = metaCoordsFromAnchor(region.nervePoint)
       if (nerveCoords) nerveRow.coords = nerveCoords
-      const nerveItem = metaActivationItem(region.nerveActivation)
-      if (nerveItem) nerveRow.activationItem = nerveItem
+      assignAmpActivationMeta(nerveRow, region.nerveActivation, structuresById)
       metaRegions.push(nerveRow)
     }
 
@@ -712,8 +749,7 @@ export function buildRegionsMetaRoot(params: BuildRegionsMetaParams): Record<str
       }
       const soulCoords = metaCoordsFromAnchor(region.soulPoint)
       if (soulCoords) soulRow.coords = soulCoords
-      const soulItem = metaActivationItem(region.soulActivation)
-      if (soulItem) soulRow.activationItem = soulItem
+      assignAmpActivationMeta(soulRow, region.soulActivation, structuresById)
       metaRegions.push(soulRow)
     }
 

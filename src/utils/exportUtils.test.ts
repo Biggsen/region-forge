@@ -197,6 +197,237 @@ describe('buildRegionsMetaRoot', () => {
     expect(parent?.items).toEqual([{ id: 'diamond', name: 'diamond' }])
   })
 
+  it('exports the structure slug and both clues on heart, nerve, and soul rows', () => {
+    const coralreach = {
+      id: 'structure_ocean_ruin_99',
+      name: 'Lost Coralreach',
+      x: 400,
+      z: 20,
+      y: 48,
+      radius: 16,
+      type: 'structure' as const,
+      structureType: STRUCTURE_TYPES.OCEAN_RUIN,
+    }
+    const root = buildRegionsMetaRoot({
+      ...baseParams,
+      dimension: 'overworld',
+      regions: [
+        baseRegion({
+          centerPoint: { x: 1, z: 2 },
+          nervePoint: { x: 3, z: 4 },
+          soulPoint: { x: 5, z: 6 },
+          heartActivation: {
+            itemId: 'cyan_banner',
+            structureId: coralreach.id,
+            locationClue: 'Lost Coralreach contains the note.',
+            activationClue: 'The banner is cyan.',
+          },
+          nerveActivation: {
+            itemId: 'tnt',
+            structureId: coralreach.id,
+            locationClue: 'The ruin keeps the nerve note.',
+            activationClue: 'Something that burns.',
+          },
+          soulActivation: {
+            itemId: 'spore_blossom',
+            structureId: coralreach.id,
+            locationClue: 'The ruin keeps the soul note.',
+            activationClue: 'A flower that glows.',
+          },
+          subregions: [coralreach],
+        }),
+      ],
+    })
+    const regions = root!.regions as Array<{
+      id: string
+      kind: string
+      activationItem?: { id: string; name: string }
+      activationStructure?: string
+      locationClue?: string
+      activationClue?: string
+    }>
+    for (const id of ['heart_of_dradacliff', 'nerve_of_dradacliff', 'soul_of_dradacliff']) {
+      const row = regions.find(entry => entry.id === id)
+      expect(row?.activationStructure).toBe('lost_coralreach')
+      expect(row?.locationClue).toEqual(expect.any(String))
+      expect(row?.activationClue).toEqual(expect.any(String))
+      expect(row?.activationItem).toEqual(expect.objectContaining({ id: expect.any(String), name: expect.any(String) }))
+    }
+    expect(regions.find(row => row.id === 'heart_of_dradacliff')?.activationItem).toEqual({
+      id: 'cyan_banner',
+      name: 'cyan banner',
+    })
+    expect(regions.find(row => row.kind === 'structure')?.id).toBe('lost_coralreach')
+  })
+
+  it('exports the structure slug when structure marker rows are off', () => {
+    const root = buildRegionsMetaRoot({
+      ...baseParams,
+      dimension: 'overworld',
+      includeStructures: false,
+      regions: [
+        baseRegion({
+          centerPoint: { x: 1, z: 2 },
+          heartActivation: {
+            itemId: 'cyan_banner',
+            structureId: 'structure_ocean_ruin_99',
+            locationClue: 'The ruin keeps the note.',
+          },
+          subregions: [
+            {
+              id: 'structure_ocean_ruin_99',
+              name: 'Lost Coralreach',
+              x: 1,
+              z: 2,
+              y: 48,
+              radius: 16,
+              type: 'structure',
+              structureType: STRUCTURE_TYPES.OCEAN_RUIN,
+            },
+          ],
+        }),
+      ],
+    })
+    const regions = root!.regions as Array<{ id: string; kind: string; activationStructure?: string }>
+    expect(regions.some(row => row.kind === 'structure')).toBe(false)
+    expect(regions.find(row => row.id === 'heart_of_dradacliff')?.activationStructure).toBe('lost_coralreach')
+    expect(root!.structureFamilies).toBeUndefined()
+  })
+
+  it('uses the renamed structure slug and still resolves a structure on a disabled parent', () => {
+    const root = buildRegionsMetaRoot({
+      ...baseParams,
+      dimension: 'overworld',
+      regions: [
+        baseRegion({
+          centerPoint: { x: 1, z: 2 },
+          heartActivation: { structureId: 'structure_ocean_ruin_99', locationClue: 'Look at the new name.' },
+        }),
+        baseRegion({
+          id: 'other',
+          name: 'Quiet Coast',
+          disabled: true,
+          subregions: [
+            {
+              id: 'structure_ocean_ruin_99',
+              name: 'New Coralreach',
+              x: 9,
+              z: 9,
+              y: 40,
+              radius: 16,
+              type: 'structure',
+              structureType: STRUCTURE_TYPES.OCEAN_RUIN,
+            },
+          ],
+        }),
+      ],
+    })
+    const regions = root!.regions as Array<{ id: string; kind: string; activationStructure?: string; locationClue?: string }>
+    expect(regions.find(row => row.id === 'heart_of_dradacliff')).toMatchObject({
+      activationStructure: 'new_coralreach',
+      locationClue: 'Look at the new name.',
+    })
+    expect(regions.some(row => row.kind === 'structure')).toBe(false)
+  })
+
+  it('omits a dangling structure and its location clue while keeping the item and activation clue', () => {
+    const root = buildRegionsMetaRoot({
+      ...baseParams,
+      dimension: 'overworld',
+      regions: [
+        baseRegion({
+          centerPoint: { x: 1, z: 2 },
+          heartActivation: {
+            itemId: 'cyan_banner',
+            structureId: 'structure_ocean_ruin_99',
+            locationClue: 'This place is gone.',
+            activationClue: 'The banner is cyan.',
+          },
+        }),
+      ],
+    })
+    const heart = (root!.regions as Array<Record<string, unknown>>).find(row => row.id === 'heart_of_dradacliff')
+    expect(heart?.activationStructure).toBeUndefined()
+    expect(heart?.locationClue).toBeUndefined()
+    expect(heart?.activationItem).toEqual({ id: 'cyan_banner', name: 'cyan banner' })
+    expect(heart?.activationClue).toBe('The banner is cyan.')
+  })
+
+  it('omits each blank clue on its own', () => {
+    const structure = {
+      id: 'structure_ocean_ruin_99',
+      name: 'Lost Coralreach',
+      x: 1,
+      z: 2,
+      y: 48,
+      radius: 16,
+      type: 'structure' as const,
+      structureType: STRUCTURE_TYPES.OCEAN_RUIN,
+    }
+    const blankLocation = buildRegionsMetaRoot({
+      ...baseParams,
+      dimension: 'overworld',
+      regions: [
+        baseRegion({
+          centerPoint: { x: 1, z: 2 },
+          heartActivation: {
+            itemId: 'cyan_banner',
+            structureId: structure.id,
+            locationClue: '   ',
+            activationClue: 'The banner is cyan.',
+          },
+          subregions: [structure],
+        }),
+      ],
+    })
+    const heart = (blankLocation!.regions as Array<Record<string, unknown>>).find(row => row.id === 'heart_of_dradacliff')
+    expect(heart?.locationClue).toBeUndefined()
+    expect(heart?.activationClue).toBe('The banner is cyan.')
+    expect(heart?.activationStructure).toBe('lost_coralreach')
+
+    const blankActivation = buildRegionsMetaRoot({
+      ...baseParams,
+      dimension: 'overworld',
+      regions: [
+        baseRegion({
+          centerPoint: { x: 1, z: 2 },
+          heartActivation: {
+            itemId: 'cyan_banner',
+            structureId: structure.id,
+            locationClue: 'The ruin keeps the note.',
+            activationClue: '',
+          },
+          subregions: [structure],
+        }),
+      ],
+    })
+    const other = (blankActivation!.regions as Array<Record<string, unknown>>).find(row => row.id === 'heart_of_dradacliff')
+    expect(other?.activationClue).toBeUndefined()
+    expect(other?.locationClue).toBe('The ruin keeps the note.')
+  })
+
+  it('exports an item and activation clue when no structure is assigned', () => {
+    const root = buildRegionsMetaRoot({
+      ...baseParams,
+      dimension: 'overworld',
+      regions: [
+        baseRegion({
+          centerPoint: { x: 1, z: 2 },
+          heartActivation: {
+            itemId: 'cyan_banner',
+            locationClue: 'A clue with nowhere to point.',
+            activationClue: 'The banner is cyan.',
+          },
+        }),
+      ],
+    })
+    const heart = (root!.regions as Array<Record<string, unknown>>).find(row => row.id === 'heart_of_dradacliff')
+    expect(heart?.activationItem).toEqual({ id: 'cyan_banner', name: 'cyan banner' })
+    expect(heart?.activationClue).toBe('The banner is cyan.')
+    expect(heart?.activationStructure).toBeUndefined()
+    expect(heart?.locationClue).toBeUndefined()
+  })
+
   it('omits activationItem when the AMP has no assignment', () => {
     const root = buildRegionsMetaRoot({
       ...baseParams,

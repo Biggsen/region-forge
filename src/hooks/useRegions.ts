@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from 'react'
-import { Region, ChallengeLevel, StructureType, STRUCTURE_TYPES } from '../types'
+import { Region, ChallengeLevel, StructureType, STRUCTURE_TYPES, type AmpKind } from '../types'
 import { DEFAULT_EDIT_MODE, editModeForMove, editModeForSplit } from '../utils/editModeUtils'
 import { useRegionHighlight } from './useRegionHighlight'
 import { useRegionEditMode } from './useRegionEditMode'
@@ -398,16 +398,49 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
         added: 0,
         orphaned: 0,
         orphanedVillages: [] as { x: number; z: number; y?: number; details: string; type: string }[],
-        suffixed: [] as { name: string; regionName: string; structureType: StructureType }[]
+        suffixed: [] as { name: string; regionName: string; structureType: StructureType }[],
+        cancelled: false
+      }
+      const removedIds = new Set<string>()
+      for (const region of regions) {
+        for (const sub of region.subregions ?? []) {
+          if (sub.type === 'structure' && sub.structureType === structureType) removedIds.add(sub.id)
+        }
+      }
+      const clearedAssignments: StructureAssignment[] = []
+      for (const region of regions) {
+        const activations: { kind: AmpKind; structureId?: string }[] = [
+          { kind: 'heart', structureId: region.heartActivation?.structureId },
+          { kind: 'nerve', structureId: region.nerveActivation?.structureId },
+          { kind: 'soul', structureId: region.soulActivation?.structureId }
+        ]
+        for (const activation of activations) {
+          if (activation.structureId && removedIds.has(activation.structureId)) {
+            clearedAssignments.push({ regionId: region.id, kind: activation.kind, structureId: null })
+          }
+        }
+      }
+      if (clearedAssignments.length > 0) {
+        const count = clearedAssignments.length
+        const assignments = count === 1
+          ? '1 AMP structure assignment and its associated location clue'
+          : `${count} AMP structure assignments and their associated location clues`
+        const confirmed = confirm(
+          `Re-importing these structures will clear ${assignments}. Activation items and activation clues will be preserved.`
+        )
+        if (!confirmed) return { ...results, cancelled: true }
       }
       const takenSlugs = collectTakenRegionSlugs(regions, { structureType })
 
-      setRegions(prev => prev.map(region => ({
-        ...region,
-        subregions: (region.subregions || []).filter(
-          sub => !(sub.type === 'structure' && sub.structureType === structureType)
-        )
-      })))
+      setRegions(prev => {
+        const stripped = prev.map(region => ({
+          ...region,
+          subregions: (region.subregions || []).filter(
+            sub => !(sub.type === 'structure' && sub.structureType === structureType)
+          )
+        }))
+        return clearedAssignments.length === 0 ? stripped : applyStructureAssignments(stripped, clearedAssignments)
+      })
 
       rows.forEach((row, index) => {
         const parentRegion = findParentRegion(row, regions)

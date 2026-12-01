@@ -257,6 +257,10 @@ export function AdvancedPanel() {
       const text = await file.text()
       if (!text.trim()) throw new Error('File is empty or contains no valid data')
       const results = regions.importStructuresFromCSV(text, structureType)
+      if (results.cancelled) {
+        if (structureFileInputRef.current) structureFileInputRef.current.value = ''
+        return
+      }
       customMarkers.addOrphanedVillageMarkers(results.orphanedVillages)
       const display = STRUCTURE_DISPLAY[structureType]
       setCsvImportResults({
