@@ -229,12 +229,13 @@ describe('AMP structure assignments', () => {
         { id: 'village-1', name: 'Hamlet', x: 0, z: 0, radius: 32, type: 'village' },
         { id: 'hut-1', name: '  Cold Hut  ', x: 600, z: 0, radius: 16, type: 'structure', structureType: 'swamp_hut' },
         { id: 'blank', name: '   ', x: 1, z: 1, radius: 16, type: 'structure', structureType: 'igloo' },
-        { id: 'hut-1', name: 'Duplicate', x: 1, z: 1, radius: 16, type: 'structure', structureType: 'igloo' }
+        { id: 'hut-1', name: 'Duplicate', x: 1, z: 1, radius: 16, type: 'structure', structureType: 'igloo' },
+        { id: 'chest-1', name: 'Sandy Cache', x: 700, z: 0, radius: 1, type: 'structure', structureType: 'buried_treasure' }
       ]
     })
   }
 
-  it('lists named structures and ignores villages, blank names and duplicate ids', () => {
+  it('lists named structures and ignores villages, blank names, duplicate ids and buried treasure', () => {
     expect(listNamedStructures([structureRegion()])).toEqual([
       {
         id: 'hut-1',

@@ -432,6 +432,8 @@ export function listNamedStructures(regions: Region[]): NamedStructure[] {
 
 function namedStructure(sub: Subregion, parentRegionName: string): NamedStructure | null {
   if (sub.type !== 'structure') return null
+  // A buried treasure is a chest, not a place where an activation clue can be left.
+  if (sub.structureType === STRUCTURE_TYPES.BURIED_TREASURE) return null
   const name = sub.name.trim()
   if (!name) return null
   return {
