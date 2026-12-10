@@ -216,7 +216,7 @@ Region Forge may add these fields on **`kind: heart`**, **`kind: nerve`**, and *
 
 `activationStructure` is the exported region id of that structure, produced by the same function that names `kind: structure` rows and WorldGuard structure keys (`yamlSubregionRegionId`). For a structure stored internally as `structure_ocean_ruin_99` and displayed as Lost Coralreach, the value is `lost_coralreach`. When a `kind: structure` row or a WorldGuard region key is present, the string matches that id. A clue may be multiline; Region Forge exports it as a YAML literal block scalar (`|`), the same way as `description`.
 
-An `activationStructure` reference may be present even when the corresponding structure metadata row is absent. In particular, Nether heart rows may carry an `activationStructure` reference although Nether exports never include `kind: structure` rows. The row can also be absent when structure markers are toggled off or the structure's parent region is disabled. The AMP row still carries the id.
+An `activationStructure` reference may be present even when the corresponding structure metadata row is absent. The structure row can be absent when structure markers are toggled off or the structure's parent region is disabled. The AMP row still carries the id reference.
 
 The reference remains scoped to the file's world. It belongs to the AMP row's `world`, which matches the file's root `world`. Consumers must tolerate unresolved structure references and must not attempt cross-world resolution. Hearts may carry the reference in an overworld, nether, or end export. Nerve and soul rows exist only in overworld exports, so their references appear only there.
 
