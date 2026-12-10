@@ -1,6 +1,6 @@
 import { Subregion, Region, StructureType, STRUCTURE_TYPES } from '../types'
 import { isPointInPolygon } from './polygonUtils'
-import { generateVillageNameByWorldType, generateJunglePyramidName, generateIglooName, generateDesertPyramidName, generateDesertWellName, generatePillagerOutpostName, generateAncientCityName, generateTrailRuinsName, generateBuriedTreasureName, generateWoodlandMansionName, generateSwampHutName, generateShipwreckName, generateOceanRuinName, generateOceanMonumentName, generateRuinedPortalName } from './nameGenerator'
+import { generateVillageNameByWorldType, generateJunglePyramidName, generateIglooName, generateDesertPyramidName, generateDesertWellName, generatePillagerOutpostName, generateAncientCityName, generateTrailRuinsName, generateBuriedTreasureName, generateWoodlandMansionName, generateSwampHutName, generateShipwreckName, generateOceanRuinName, generateOceanMonumentName, generateRuinedPortalName, generateNetherFortressName, generateBastionName } from './nameGenerator'
 
 /*
  * Structure CSV x/z/y are not one shared rule: each structure type maps columns differently (locator, a corner,
@@ -263,6 +263,56 @@ export function getRuinedPortalCuboid(x: number, z: number, y: number): { minX: 
   }
 }
 
+/** Half-span on X and Z for nether fortress regions.yml cuboid (CSV = center). Estimated. */
+export const NETHER_FORTRESS_EXPORT_HALF_SPAN_XZ = 40
+
+/** Blocks below the locator y. Estimated. */
+export const NETHER_FORTRESS_EXPORT_Y_BELOW = 10
+/** Blocks above the locator y. Estimated. */
+export const NETHER_FORTRESS_EXPORT_Y_ABOVE = 30
+
+/**
+ * Nether fortress regions.yml cuboid. CSV (x, y, z) is the center.
+ * X/Z: ±{@link NETHER_FORTRESS_EXPORT_HALF_SPAN_XZ}. Y: y−{@link NETHER_FORTRESS_EXPORT_Y_BELOW} … y+{@link NETHER_FORTRESS_EXPORT_Y_ABOVE}.
+ * Estimated dimensions for large sprawling corridor structures.
+ */
+export function getNetherFortressCuboid(x: number, z: number, y: number): { minX: number; maxX: number; minZ: number; maxZ: number; minY: number; maxY: number } {
+  const dxz = NETHER_FORTRESS_EXPORT_HALF_SPAN_XZ
+  return {
+    minX: x - dxz,
+    maxX: x + dxz,
+    minZ: z - dxz,
+    maxZ: z + dxz,
+    minY: y - NETHER_FORTRESS_EXPORT_Y_BELOW,
+    maxY: y + NETHER_FORTRESS_EXPORT_Y_ABOVE
+  }
+}
+
+/** Half-span on X and Z for bastion remnant regions.yml cuboid (CSV = center). Estimated. */
+export const BASTION_EXPORT_HALF_SPAN_XZ = 35
+
+/** Blocks below the locator y. Estimated. */
+export const BASTION_EXPORT_Y_BELOW = 15
+/** Blocks above the locator y. Estimated. */
+export const BASTION_EXPORT_Y_ABOVE = 40
+
+/**
+ * Bastion remnant regions.yml cuboid. CSV (x, y, z) is the center.
+ * X/Z: ±{@link BASTION_EXPORT_HALF_SPAN_XZ}. Y: y−{@link BASTION_EXPORT_Y_BELOW} … y+{@link BASTION_EXPORT_Y_ABOVE}.
+ * Estimated dimensions for multi-level piglin structures.
+ */
+export function getBastionCuboid(x: number, z: number, y: number): { minX: number; maxX: number; minZ: number; maxZ: number; minY: number; maxY: number } {
+  const dxz = BASTION_EXPORT_HALF_SPAN_XZ
+  return {
+    minX: x - dxz,
+    maxX: x + dxz,
+    minZ: z - dxz,
+    maxZ: z + dxz,
+    minY: y - BASTION_EXPORT_Y_BELOW,
+    maxY: y + BASTION_EXPORT_Y_ABOVE
+  }
+}
+
 const STRUCTURE_NAME_GENERATORS: Record<StructureType, () => string> = {
   [STRUCTURE_TYPES.JUNGLE_TEMPLE]: generateJunglePyramidName,
   [STRUCTURE_TYPES.IGLOO]: generateIglooName,
@@ -278,6 +328,9 @@ const STRUCTURE_NAME_GENERATORS: Record<StructureType, () => string> = {
   [STRUCTURE_TYPES.OCEAN_RUIN]: generateOceanRuinName,
   [STRUCTURE_TYPES.OCEAN_MONUMENT]: generateOceanMonumentName,
   [STRUCTURE_TYPES.RUINED_PORTAL]: generateRuinedPortalName,
+  [STRUCTURE_TYPES.NETHER_FORTRESS]: generateNetherFortressName,
+  [STRUCTURE_TYPES.BASTION]: generateBastionName,
+  [STRUCTURE_TYPES.NETHER_RUINED_PORTAL]: generateRuinedPortalName,
 }
 
 export interface VillageData {
@@ -842,6 +895,9 @@ export function generateSubregionYAML(subregion: Subregion, parentRegionName: st
   const isOceanRuin = isStructure && subregion.structureType === STRUCTURE_TYPES.OCEAN_RUIN
   const isOceanMonument = isStructure && subregion.structureType === STRUCTURE_TYPES.OCEAN_MONUMENT
   const isRuinedPortal = isStructure && subregion.structureType === STRUCTURE_TYPES.RUINED_PORTAL
+  const isNetherFortress = isStructure && subregion.structureType === STRUCTURE_TYPES.NETHER_FORTRESS
+  const isBastion = isStructure && subregion.structureType === STRUCTURE_TYPES.BASTION
+  const isNetherRuinedPortal = isStructure && subregion.structureType === STRUCTURE_TYPES.NETHER_RUINED_PORTAL
 
   if (isStructure && subregion.y === undefined) {
     return null
@@ -962,6 +1018,30 @@ export function generateSubregionYAML(subregion: Subregion, parentRegionName: st
     minY = Math.max(worldMinY, cuboid.minY)
     maxY = Math.min(worldMaxY, cuboid.maxY)
   } else if (isRuinedPortal && subregion.y !== undefined) {
+    const cuboid = getRuinedPortalCuboid(subregion.x, subregion.z, subregion.y)
+    minX = cuboid.minX
+    maxX = cuboid.maxX
+    minZ = cuboid.minZ
+    maxZ = cuboid.maxZ
+    minY = Math.max(worldMinY, cuboid.minY)
+    maxY = Math.min(worldMaxY, cuboid.maxY)
+  } else if (isNetherFortress && subregion.y !== undefined) {
+    const cuboid = getNetherFortressCuboid(subregion.x, subregion.z, subregion.y)
+    minX = cuboid.minX
+    maxX = cuboid.maxX
+    minZ = cuboid.minZ
+    maxZ = cuboid.maxZ
+    minY = Math.max(worldMinY, cuboid.minY)
+    maxY = Math.min(worldMaxY, cuboid.maxY)
+  } else if (isBastion && subregion.y !== undefined) {
+    const cuboid = getBastionCuboid(subregion.x, subregion.z, subregion.y)
+    minX = cuboid.minX
+    maxX = cuboid.maxX
+    minZ = cuboid.minZ
+    maxZ = cuboid.maxZ
+    minY = Math.max(worldMinY, cuboid.minY)
+    maxY = Math.min(worldMaxY, cuboid.maxY)
+  } else if (isNetherRuinedPortal && subregion.y !== undefined) {
     const cuboid = getRuinedPortalCuboid(subregion.x, subregion.z, subregion.y)
     minX = cuboid.minX
     maxX = cuboid.maxX

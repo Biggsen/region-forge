@@ -15,6 +15,9 @@ export const STRUCTURE_TYPES = {
   OCEAN_RUIN: 'ocean_ruin',
   OCEAN_MONUMENT: 'ocean_monument',
   RUINED_PORTAL: 'ruined_portal',
+  NETHER_FORTRESS: 'nether_fortress',
+  BASTION: 'bastion',
+  NETHER_RUINED_PORTAL: 'nether_ruined_portal',
 } as const
 
 export type StructureType = typeof STRUCTURE_TYPES[keyof typeof STRUCTURE_TYPES]

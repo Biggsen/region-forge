@@ -1587,3 +1587,113 @@ export {
   generateShipwreckShipNames,
   generateShipwreckShipName as generateShipwreckName,
 } from './shipwreckShipNameGenerator'
+
+// Nether Fortress Name Generator
+type NetherFortressPools = {
+  adjectives: string[]
+  nouns: string[]
+  suffixes: string[]
+}
+
+const netherFortressPools: NetherFortressPools = {
+  adjectives: [
+    'Crimson', 'Blazing', 'Infernal', 'Scorched', 'Molten', 'Ashen',
+    'Cursed', 'Forsaken', 'Desolate', 'Ruined', 'Ancient', 'Eternal',
+    'Burning', 'Charred', 'Hellish', 'Vile', 'Dread', 'Dark'
+  ],
+  nouns: [
+    'Fortress', 'Citadel', 'Bastion', 'Spire', 'Keep', 'Tower',
+    'Stronghold', 'Sanctum', 'Halls', 'Depths', 'Void', 'Pyre'
+  ],
+  suffixes: [
+    'of Fire', 'of Ash', 'of the Damned', 'of Despair', 'of Flame',
+    'of Shadows', 'of the Lost', 'of Torment', 'of Ruin'
+  ]
+}
+
+type NetherFortressPattern = (p: NetherFortressPools) => string
+
+const netherFortressPatterns: NetherFortressPattern[] = [
+  ...Array.from({ length: 8 }, () =>
+    (p: NetherFortressPools) =>
+      `${pick(p.adjectives)} ${pick(p.nouns)}`
+  ),
+  ...Array.from({ length: 5 }, () =>
+    (p: NetherFortressPools) =>
+      `${pick(p.nouns)} ${pick(p.suffixes)}`
+  ),
+  ...Array.from({ length: 3 }, () =>
+    (p: NetherFortressPools) =>
+      `The ${pick(p.adjectives)} ${pick(p.nouns)}`
+  )
+]
+
+export function generateNetherFortressName(): string {
+  return pick(netherFortressPatterns)(netherFortressPools)
+}
+
+export function generateNetherFortressNames(count: number): string[] {
+  const results = new Set<string>()
+  const maxAttempts = count * 50
+  let attempts = 0
+  while (results.size < count && attempts < maxAttempts) {
+    results.add(generateNetherFortressName())
+    attempts++
+  }
+  return Array.from(results)
+}
+
+// Bastion Remnant Name Generator
+type BastionPools = {
+  adjectives: string[]
+  nouns: string[]
+  piglinTerms: string[]
+}
+
+const bastionPools: BastionPools = {
+  adjectives: [
+    'Golden', 'Gilded', 'Ancient', 'Ruined', 'Broken', 'Lost',
+    'Forgotten', 'Crumbling', 'Grand', 'Mighty', 'Fallen', 'Shattered',
+    'Decayed', 'Abandoned', 'Derelict', 'Ravaged'
+  ],
+  nouns: [
+    'Bastion', 'Fortress', 'Citadel', 'Stronghold', 'Keep', 'Treasury',
+    'Vault', 'Halls', 'Ruins', 'Remnants', 'Chambers', 'Palace'
+  ],
+  piglinTerms: [
+    'Piglin', 'Brute', 'Hoard', 'Gold', 'Treasure', 'Warband',
+    'Clan', 'Tribe', 'Legion', 'Horde'
+  ]
+}
+
+type BastionPattern = (p: BastionPools) => string
+
+const bastionPatterns: BastionPattern[] = [
+  ...Array.from({ length: 8 }, () =>
+    (p: BastionPools) =>
+      `${pick(p.adjectives)} ${pick(p.nouns)}`
+  ),
+  ...Array.from({ length: 5 }, () =>
+    (p: BastionPools) =>
+      `${pick(p.piglinTerms)} ${pick(p.nouns)}`
+  ),
+  ...Array.from({ length: 3 }, () =>
+    (p: BastionPools) =>
+      `${pick(p.nouns)} of ${pick(p.piglinTerms)}`
+  )
+]
+
+export function generateBastionName(): string {
+  return pick(bastionPatterns)(bastionPools)
+}
+
+export function generateBastionNames(count: number): string[] {
+  const results = new Set<string>()
+  const maxAttempts = count * 50
+  let attempts = 0
+  while (results.size < count && attempts < maxAttempts) {
+    results.add(generateBastionName())
+    attempts++
+  }
+  return Array.from(results)
+}

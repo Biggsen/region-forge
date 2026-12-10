@@ -81,19 +81,22 @@ When `kind` is `nerve` or `soul`, **`discover.method` should be `on_enter`** (sa
 | `structureType`   | Typical use |
 |-------------------|-------------|
 | `ancient_city`    | Ancient Cities |
+| `bastion`         | Bastion Remnants (Nether) |
 | `buried_treasure` | Buried Treasures |
 | `desert_pyramid`  | Desert Pyramids |
 | `desert_well`     | Desert Wells |
 | `igloo`           | Igloos |
 | `jungle_temple`   | Jungle Temples |
+| `nether_fortress` | Nether Fortresses (Nether) |
+| `nether_ruined_portal` | Nether Ruined Portals (Nether) |
 | `ocean_ruin`      | Ocean Ruins |
 | `ocean_monument`  | Ocean Monuments |
 | `pillager_outpost`| Pillager Outposts |
+| `ruined_portal`   | Ruined Portals (Overworld) |
+| `shipwreck`       | Shipwrecks |
+| `swamp_hut`       | Swamp Huts |
 | `trail_ruins`     | Trail Ruins |
 | `woodland_mansion`| Woodland Mansions |
-| `swamp_hut`       | Swamp Huts |
-| `shipwreck`       | Shipwrecks |
-| `ruined_portal`   | Ruined Portals |
 
 ### 3.3 `discover` Object
 

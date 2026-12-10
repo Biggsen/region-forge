@@ -45,6 +45,9 @@ const STRUCTURE_DISPLAY: Record<StructureType, { countLabel: string; pluralLabel
   [STRUCTURE_TYPES.OCEAN_RUIN]: { countLabel: 'Ocean Ruin', pluralLabel: 'ocean ruins', buttonLabel: 'Import Ocean Ruins (CSV)' },
   [STRUCTURE_TYPES.OCEAN_MONUMENT]: { countLabel: 'Ocean Monument', pluralLabel: 'ocean monuments', buttonLabel: 'Import Ocean Monuments (CSV)' },
   [STRUCTURE_TYPES.RUINED_PORTAL]: { countLabel: 'Ruined Portal', pluralLabel: 'ruined portals', buttonLabel: 'Import Ruined Portals (CSV)' },
+  [STRUCTURE_TYPES.NETHER_FORTRESS]: { countLabel: 'Nether Fortress', pluralLabel: 'nether fortresses', buttonLabel: 'Import Nether Fortresses (CSV)' },
+  [STRUCTURE_TYPES.BASTION]: { countLabel: 'Bastion Remnant', pluralLabel: 'bastions', buttonLabel: 'Import Bastions (CSV)' },
+  [STRUCTURE_TYPES.NETHER_RUINED_PORTAL]: { countLabel: 'Nether Ruined Portal', pluralLabel: 'nether ruined portals', buttonLabel: 'Import Nether Ruined Portals (CSV)' },
 }
 
 const DEFAULT_ADVANCED_PANEL_SECTIONS = {
