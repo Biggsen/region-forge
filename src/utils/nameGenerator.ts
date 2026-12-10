@@ -1588,57 +1588,251 @@ export {
   generateShipwreckShipName as generateShipwreckName,
 } from './shipwreckShipNameGenerator'
 
-// Nether Fortress Name Generator
-type NetherFortressPools = {
-  adjectives: string[]
-  nouns: string[]
-  suffixes: string[]
-}
+// Nether Fortress Name Generator — ancient military/sorcery places, distinct from Piglin bastions.
 
-const netherFortressPools: NetherFortressPools = {
-  adjectives: [
-    'Crimson', 'Blazing', 'Infernal', 'Scorched', 'Molten', 'Ashen',
-    'Cursed', 'Forsaken', 'Desolate', 'Ruined', 'Ancient', 'Eternal',
-    'Burning', 'Charred', 'Hellish', 'Vile', 'Dread', 'Dark'
-  ],
-  nouns: [
-    'Fortress', 'Citadel', 'Bastion', 'Spire', 'Keep', 'Tower',
-    'Stronghold', 'Sanctum', 'Halls', 'Depths', 'Void', 'Pyre'
-  ],
-  suffixes: [
-    'of Fire', 'of Ash', 'of the Damned', 'of Despair', 'of Flame',
-    'of Shadows', 'of the Lost', 'of Torment', 'of Ruin'
-  ]
-}
+const NETHER_FORTRESS_PREFIXES = [
+  'Ash', 'Ember', 'Cinder', 'Flame', 'Blaze', 'Inferno', 'Dread', 'Doom', 'Soul', 'Shadow',
+  'Void', 'Wither', 'Bone', 'Basalt', 'Obsidian', 'Crimson', 'Scorch', 'Soot', 'Grim', 'Black',
+  'Blood', 'Brim', 'Nether', 'Wart', 'Wraith', 'Hollow', 'Night', 'Ruin', 'Magma', 'Pyre'
+] as const
 
-type NetherFortressPattern = (p: NetherFortressPools) => string
+const NETHER_FORTRESS_SUFFIXES = [
+  'Watch', 'Gate', 'Spire', 'Reach', 'Fall', 'Hold', 'Keep', 'Crown', 'Throne', 'Veil',
+  'Scar', 'Rift', 'Deep', 'Hollow', 'Guard', 'Ward', 'Forge', 'Bane', 'Wrath', 'March',
+  'End', 'Rise', 'Bridge', 'Pass'
+] as const
 
-const netherFortressPatterns: NetherFortressPattern[] = [
-  ...Array.from({ length: 8 }, () =>
-    (p: NetherFortressPools) =>
-      `${pick(p.adjectives)} ${pick(p.nouns)}`
-  ),
-  ...Array.from({ length: 5 }, () =>
-    (p: NetherFortressPools) =>
-      `${pick(p.nouns)} ${pick(p.suffixes)}`
-  ),
-  ...Array.from({ length: 3 }, () =>
-    (p: NetherFortressPools) =>
-      `The ${pick(p.adjectives)} ${pick(p.nouns)}`
-  )
+const NETHER_FORTRESS_NOUNS = [
+  'Fortress', 'Citadel', 'Keep', 'Spire', 'Tower', 'Stronghold', 'Sanctum', 'Halls', 'Ramparts',
+  'Garrison', 'Bulwark', 'Watchtower', 'Monastery', 'Temple', 'Sepulchre', 'Crucible', 'Shrine',
+  'Necropolis', 'Cathedral', 'Dominion'
+] as const
+
+const NETHER_FORTRESS_ANCIENT_NAMES = [
+  'Azrath', 'Valthor', 'Malachar', 'Netharis', 'Zareth', 'Velkar', 'Thalrath', 'Mordren',
+  'Kaeloth', 'Vorath', 'Azhur', 'Sarthos', 'Morvane', 'Xaleth', 'Belrath', 'Otharis',
+  'Vael', 'Zorath', 'Narveth', 'Kaldris'
+] as const
+
+const NETHER_FORTRESS_ADJECTIVES = [
+  'Forsaken', 'Ashen', 'Blackened', 'Accursed', 'Eternal', 'Hollow', 'Scorched', 'Veiled',
+  'Fallen', 'Shattered', 'Silent', 'Forgotten', 'Desecrated', 'Sealed', 'Sunken', 'Blighted',
+  'Withered', 'Crimson', 'Nameless', 'Desolate'
+] as const
+
+/** Already include leading "the" for "{noun} of {phrase}" → Fortress of the Black Sun. */
+const NETHER_FORTRESS_THEMATIC_PHRASES = [
+  'the Eternal Flame', 'the Hollow King', 'the Ashen Order', 'the Silent Legion',
+  'the First Flame', 'the Black Sun', 'the Withered', 'the Lost Souls',
+  'the Burning Crown', 'the Nameless', 'the Crimson Order', 'the Last Watch',
+  'the Fallen', 'the Undying', 'the Pale Flame', 'the Broken Seal'
+] as const
+
+type NetherFortressPatternId =
+  | 'compound'
+  | 'compound_noun'
+  | 'noun_of_ancient'
+  | 'ancient_possessive'
+  | 'noun_of_theme'
+  | 'the_adjective_noun'
+  | 'ancient_noun'
+  | 'ancient_alone'
+
+const NETHER_FORTRESS_PATTERN_WEIGHTS: { id: NetherFortressPatternId; weight: number }[] = [
+  { id: 'compound', weight: 25 },
+  { id: 'compound_noun', weight: 20 },
+  { id: 'noun_of_ancient', weight: 15 },
+  { id: 'ancient_possessive', weight: 10 },
+  { id: 'noun_of_theme', weight: 10 },
+  { id: 'the_adjective_noun', weight: 10 },
+  { id: 'ancient_noun', weight: 5 },
+  { id: 'ancient_alone', weight: 5 },
 ]
 
+const NETHER_FORTRESS_PATTERN_WEIGHT_TOTAL = NETHER_FORTRESS_PATTERN_WEIGHTS.reduce(
+  (s, p) => s + p.weight,
+  0
+)
+
+function netherFortressTokenNorm(token: string): string {
+  return token.toLowerCase().replace(/[^a-z]/g, '')
+}
+
+/** Prefix + lowercased suffix → Witherwatch, Ashveil, Crimsonward. */
+function netherFortressCompound(prefix: string, suffix: string): string {
+  return `${prefix}${suffix.toLowerCase()}`
+}
+
+function pickNetherFortressWeightedPattern(): NetherFortressPatternId {
+  let r = Math.random() * NETHER_FORTRESS_PATTERN_WEIGHT_TOTAL
+  for (const { id, weight } of NETHER_FORTRESS_PATTERN_WEIGHTS) {
+    r -= weight
+    if (r <= 0) return id
+  }
+  return NETHER_FORTRESS_PATTERN_WEIGHTS[0].id
+}
+
+function buildNetherFortressCandidate(pattern: NetherFortressPatternId): string {
+  const prefix = () => pick(NETHER_FORTRESS_PREFIXES)
+  const suffix = () => pick(NETHER_FORTRESS_SUFFIXES)
+  const noun = () => pick(NETHER_FORTRESS_NOUNS)
+  const ancient = () => pick(NETHER_FORTRESS_ANCIENT_NAMES)
+  const adjective = () => pick(NETHER_FORTRESS_ADJECTIVES)
+  const theme = () => pick(NETHER_FORTRESS_THEMATIC_PHRASES)
+
+  switch (pattern) {
+    case 'compound':
+      return netherFortressCompound(prefix(), suffix())
+    case 'compound_noun':
+      return `${netherFortressCompound(prefix(), suffix())} ${noun()}`
+    case 'noun_of_ancient':
+      return `${noun()} of ${ancient()}`
+    case 'ancient_possessive':
+      return `${ancient()}'s ${noun()}`
+    case 'noun_of_theme':
+      return `${noun()} of ${theme()}`
+    case 'the_adjective_noun':
+      return `The ${adjective()} ${noun()}`
+    case 'ancient_noun':
+      return `${ancient()} ${noun()}`
+    case 'ancient_alone':
+      return ancient()
+    default:
+      return netherFortressCompound(prefix(), suffix())
+  }
+}
+
+function parseNetherFortressCompound(compound: string): { prefix: string; suffix: string } | null {
+  let best: { prefix: string; suffix: string } | null = null
+  for (const prefix of NETHER_FORTRESS_PREFIXES) {
+    for (const suffix of NETHER_FORTRESS_SUFFIXES) {
+      if (netherFortressCompound(prefix, suffix) !== compound) continue
+      if (best == null || prefix.length > best.prefix.length) {
+        best = { prefix, suffix }
+      }
+    }
+  }
+  return best
+}
+
+function netherFortressCompoundIsClean(prefix: string, suffix: string): boolean {
+  const p = netherFortressTokenNorm(prefix)
+  const s = netherFortressTokenNorm(suffix)
+  if (p === s) return false
+  if (p.length >= 3 && s.startsWith(p)) return false
+  if (s.length >= 3 && p.endsWith(s)) return false
+  return true
+}
+
+function netherFortressCompoundPairsCleanlyWithNoun(
+  prefix: string,
+  suffix: string,
+  noun: string
+): boolean {
+  if (!netherFortressCompoundIsClean(prefix, suffix)) return false
+  const n = netherFortressTokenNorm(noun)
+  const p = netherFortressTokenNorm(prefix)
+  const s = netherFortressTokenNorm(suffix)
+  if (n === p || n === s) return false
+  // Flamespire Spire / Bonewatch Watchtower
+  if (s.length >= 3 && n.startsWith(s)) return false
+  if (p.length >= 3 && n.startsWith(p)) return false
+  return true
+}
+
+/**
+ * Rejects stutter compounds (Shadowshadow), prefix/suffix echoes (Dreadkeep Keep, Flamespire Spire),
+ * and adjacent duplicate tokens. Accepts only the weighted fortress patterns.
+ */
+export function isValidNetherFortressName(name: string): boolean {
+  const trimmed = name.trim().replace(/\s+/g, ' ')
+  if (trimmed.length === 0) return false
+
+  const tokens = trimmed.split(' ')
+  const norms = tokens.map(netherFortressTokenNorm)
+  for (let i = 0; i < norms.length - 1; i++) {
+    if (norms[i] !== '' && norms[i] === norms[i + 1]) return false
+  }
+
+  // {prefix}{suffix}
+  if (tokens.length === 1) {
+    if ((NETHER_FORTRESS_ANCIENT_NAMES as readonly string[]).includes(tokens[0])) {
+      return true
+    }
+    const parsed = parseNetherFortressCompound(tokens[0])
+    return parsed != null && netherFortressCompoundIsClean(parsed.prefix, parsed.suffix)
+  }
+
+  // The {adjective} {noun}
+  if (tokens.length === 3 && tokens[0] === 'The') {
+    return (NETHER_FORTRESS_ADJECTIVES as readonly string[]).includes(tokens[1])
+      && (NETHER_FORTRESS_NOUNS as readonly string[]).includes(tokens[2])
+  }
+
+  // {ancientName}'s {noun}
+  const possessive = /^(.+)'s (.+)$/.exec(trimmed)
+  if (possessive) {
+    return (NETHER_FORTRESS_ANCIENT_NAMES as readonly string[]).includes(possessive[1])
+      && (NETHER_FORTRESS_NOUNS as readonly string[]).includes(possessive[2])
+  }
+
+  // {noun} of {thematicPhrase}  (phrase already starts with "the")
+  const ofTheme = /^(.+) of (the .+)$/.exec(trimmed)
+  if (ofTheme) {
+    return (NETHER_FORTRESS_NOUNS as readonly string[]).includes(ofTheme[1])
+      && (NETHER_FORTRESS_THEMATIC_PHRASES as readonly string[]).includes(ofTheme[2])
+  }
+
+  // {noun} of {ancientName}
+  const ofAncient = /^(.+) of (.+)$/.exec(trimmed)
+  if (ofAncient) {
+    return (NETHER_FORTRESS_NOUNS as readonly string[]).includes(ofAncient[1])
+      && (NETHER_FORTRESS_ANCIENT_NAMES as readonly string[]).includes(ofAncient[2])
+  }
+
+  if (tokens.length === 2) {
+    // {ancientName} {noun}
+    if (
+      (NETHER_FORTRESS_ANCIENT_NAMES as readonly string[]).includes(tokens[0])
+      && (NETHER_FORTRESS_NOUNS as readonly string[]).includes(tokens[1])
+    ) {
+      return true
+    }
+    // {prefix}{suffix} {noun}
+    if ((NETHER_FORTRESS_NOUNS as readonly string[]).includes(tokens[1])) {
+      const parsed = parseNetherFortressCompound(tokens[0])
+      return parsed != null
+        && netherFortressCompoundPairsCleanlyWithNoun(parsed.prefix, parsed.suffix, tokens[1])
+    }
+  }
+
+  return false
+}
+
+function tryBuildNetherFortressName(): string {
+  return buildNetherFortressCandidate(pickNetherFortressWeightedPattern()).replace(/\s+/g, ' ').trim()
+}
+
+const NETHER_FORTRESS_MAX_ATTEMPTS = 64
+
 export function generateNetherFortressName(): string {
-  return pick(netherFortressPatterns)(netherFortressPools)
+  for (let i = 0; i < NETHER_FORTRESS_MAX_ATTEMPTS; i++) {
+    const candidate = tryBuildNetherFortressName()
+    if (isValidNetherFortressName(candidate)) return candidate
+  }
+  return netherFortressCompound(NETHER_FORTRESS_PREFIXES[0], NETHER_FORTRESS_SUFFIXES[0])
 }
 
 export function generateNetherFortressNames(count: number): string[] {
   const results = new Set<string>()
-  const maxAttempts = count * 50
+  const maxAttempts = Math.max(count * 200, 5000)
   let attempts = 0
   while (results.size < count && attempts < maxAttempts) {
-    results.add(generateNetherFortressName())
     attempts++
+    const candidate = tryBuildNetherFortressName()
+    if (isValidNetherFortressName(candidate) && !results.has(candidate)) {
+      results.add(candidate)
+    }
   }
   return Array.from(results)
 }
