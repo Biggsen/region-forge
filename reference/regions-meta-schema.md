@@ -557,7 +557,7 @@ regions:
 
 - **`kind: structure` and `structureType`**  
   - If `kind` is `structure`, `structureType` must be set and should appear under `structureFamilies`. Mc-plugin-manager may skip or reject regions that violate this.  
-  - Region Forge emits `kind: structure` rows for overworld and end when structure markers are included and the parent region is enabled. Nether exports omit those rows.  
+  - Region Forge emits `kind: structure` rows for the structure families that belong to the export dimension when structure markers are included and the parent region is enabled. Overworld and End exports omit Nether families. Nether exports include `nether_fortress`, `bastion`, and `nether_ruined_portal`, and omit overworld families.  
   - **Denominators** for TAB and AA structure tiers: derive from the **count** of imported regions per `structureType`, not from fixed numbers in `structureFamilies`.
 
 - **`structureFamilies`**  

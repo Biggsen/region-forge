@@ -3,6 +3,7 @@ import { STRUCTURE_TYPES } from '../types'
 import type { Region } from '../types'
 import {
   buildRegionsMetaRoot,
+  buildRegionsYamlBody,
   getRegionsYmlExportStats,
   isRegionsMetaWater,
   metaCoordsFromAnchor,
@@ -440,6 +441,81 @@ describe('buildRegionsMetaRoot', () => {
     expect(heart?.activationItem).toBeUndefined()
   })
 
+  it('exports nether structures only for nether projects', () => {
+    const regions = [
+      baseRegion({
+        subregions: [
+          {
+            id: 's-portal',
+            name: 'Broken Gate',
+            x: 10,
+            z: 12,
+            y: 64,
+            radius: 8,
+            type: 'structure',
+            structureType: STRUCTURE_TYPES.RUINED_PORTAL,
+          },
+          {
+            id: 's-fortress',
+            name: 'Witherwatch',
+            x: 20,
+            z: 22,
+            y: 70,
+            radius: 40,
+            type: 'structure',
+            structureType: STRUCTURE_TYPES.NETHER_FORTRESS,
+          },
+          {
+            id: 's-bastion',
+            name: 'Ashhold',
+            x: 30,
+            z: 32,
+            y: 68,
+            radius: 35,
+            type: 'structure',
+            structureType: STRUCTURE_TYPES.BASTION,
+          },
+          {
+            id: 's-nether-portal',
+            name: 'Cinder Arch',
+            x: 40,
+            z: 42,
+            y: 66,
+            radius: 8,
+            type: 'structure',
+            structureType: STRUCTURE_TYPES.NETHER_RUINED_PORTAL,
+          },
+        ],
+      }),
+    ]
+
+    const overworld = buildRegionsMetaRoot({
+      ...baseParams,
+      dimension: 'overworld',
+      regions,
+    })
+    const overworldStructures = (overworld!.regions as Array<{ kind: string; structureType?: string }>)
+      .filter(row => row.kind === 'structure')
+      .map(row => row.structureType)
+    expect(overworldStructures).toEqual([STRUCTURE_TYPES.RUINED_PORTAL])
+    expect(Object.keys(overworld!.structureFamilies as Record<string, unknown>)).toEqual([STRUCTURE_TYPES.RUINED_PORTAL])
+
+    const nether = buildRegionsMetaRoot({
+      ...baseParams,
+      dimension: 'nether',
+      regions,
+    })
+    const netherStructures = (nether!.regions as Array<{ kind: string; structureType?: string }>)
+      .filter(row => row.kind === 'structure')
+      .map(row => row.structureType)
+      .sort()
+    expect(netherStructures).toEqual([
+      STRUCTURE_TYPES.BASTION,
+      STRUCTURE_TYPES.NETHER_FORTRESS,
+      STRUCTURE_TYPES.NETHER_RUINED_PORTAL,
+    ].sort())
+  })
+
   it('omits soul rows outside the overworld', () => {
     const regions = [baseRegion({ soulPoint: { x: 12, z: 34, y: 56 } })]
     const nether = buildRegionsMetaRoot({
@@ -449,6 +525,47 @@ describe('buildRegionsMetaRoot', () => {
     })
     const rows = nether!.regions as Array<{ id: string; kind: string }>
     expect(rows.some(row => row.kind === 'soul' || row.id.startsWith('soul_of_'))).toBe(false)
+  })
+})
+
+describe('buildRegionsYamlBody structure dimensions', () => {
+  const regions = [
+    baseRegion({
+      subregions: [
+        {
+          id: 's-portal',
+          name: 'Broken Gate',
+          x: 10,
+          z: 12,
+          y: 64,
+          radius: 8,
+          type: 'structure',
+          structureType: STRUCTURE_TYPES.RUINED_PORTAL,
+        },
+        {
+          id: 's-fortress',
+          name: 'Witherwatch',
+          x: 20,
+          z: 22,
+          y: 70,
+          radius: 40,
+          type: 'structure',
+          structureType: STRUCTURE_TYPES.NETHER_FORTRESS,
+        },
+      ],
+    }),
+  ]
+
+  it('writes overworld structures and skips nether structures on an overworld project', () => {
+    const yaml = buildRegionsYamlBody(regions, true, true, false, false, false, false, null, 'overworld', true, false, 'large', false)
+    expect(yaml).toContain('broken_gate:')
+    expect(yaml).not.toContain('witherwatch:')
+  })
+
+  it('writes nether structures and skips overworld structures on a nether project', () => {
+    const yaml = buildRegionsYamlBody(regions, true, true, false, false, false, false, null, 'nether', true, false, 'large', false)
+    expect(yaml).toContain('witherwatch:')
+    expect(yaml).not.toContain('broken_gate:')
   })
 })
 

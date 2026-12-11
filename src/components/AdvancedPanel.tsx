@@ -3,7 +3,7 @@ import { useAppContext } from '../context/AppContext'
 import { importMapData } from '../utils/exportUtils'
 import { clearSavedData, loadStructureTableSort, saveStructureTableSort, loadAdvancedPanelSectionsState, saveAdvancedPanelSectionsState } from '../utils/persistenceUtils'
 import { scanBiomes, scanBiomesFullImage, getGroupedLandVsSea } from '../utils/biomeScanner'
-import { ChallengeLevel, Region, StructureType, STRUCTURE_TYPES } from '../types'
+import { ChallengeLevel, Region, StructureType, STRUCTURE_TYPES, structureTypeAllowedInDimension, structureTypesForDimension } from '../types'
 import { RegionActions } from './RegionActions'
 import { SpawnButton } from './SpawnButton'
 import { Button } from './Button'
@@ -79,7 +79,7 @@ export function AdvancedPanel() {
   const [importVillageCoordsOnly, setImportVillageCoordsOnly] = useState(false)
   const [isImportingStructures, setIsImportingStructures] = useState(false)
   const [selectedStructureTypeForImport, setSelectedStructureTypeForImport] = useState<StructureType>(
-    (Object.values(STRUCTURE_TYPES) as StructureType[])[0]
+    structureTypesForDimension(seedInfo.seedInfo.dimension ?? 'overworld')[0]
   )
   const [isImporting, setIsImporting] = useState(false)
   const [villageImportError, setVillageImportError] = useState<string | null>(null)
@@ -87,7 +87,7 @@ export function AdvancedPanel() {
   const [importError, setImportError] = useState<string | null>(null)
   const [manualStructureModalOpen, setManualStructureModalOpen] = useState(false)
   const [manualStructureForm, setManualStructureForm] = useState({
-    structureType: (Object.values(STRUCTURE_TYPES) as StructureType[])[0],
+    structureType: structureTypesForDimension(seedInfo.seedInfo.dimension ?? 'overworld')[0],
     x: '',
     y: '',
     z: '',
@@ -326,13 +326,24 @@ export function AdvancedPanel() {
     structureFileInputRef.current?.click()
   }
 
+  const projectDimension = seedInfo.seedInfo.dimension ?? 'overworld'
+  const dimensionStructureTypes = structureTypesForDimension(projectDimension)
+
+  useEffect(() => {
+    const allowed = structureTypesForDimension(projectDimension)
+    setSelectedStructureTypeForImport(current => (allowed.includes(current) ? current : allowed[0]))
+    setManualStructureForm(form => (allowed.includes(form.structureType) ? form : { ...form, structureType: allowed[0] }))
+  }, [projectDimension])
+
   const availableRegions = regions.regions.filter(r => r.points.length >= 3)
 
   const structureLocators = useMemo(
     () =>
       availableRegions.flatMap(region =>
         (region.subregions || [])
-          .filter((s): s is typeof s & { structureType: StructureType } => s.type === 'structure' && !!s.structureType)
+          .filter((s): s is typeof s & { structureType: StructureType } =>
+            s.type === 'structure' && !!s.structureType && structureTypeAllowedInDimension(s.structureType, projectDimension)
+          )
           .map(s => ({
             regionId: region.id,
             subregionId: s.id,
@@ -345,7 +356,7 @@ export function AdvancedPanel() {
             typeLabel: STRUCTURE_DISPLAY[s.structureType].countLabel
           }))
       ),
-    [availableRegions]
+    [availableRegions, projectDimension]
   )
   const slugReviewStructures = useMemo(
     () =>
@@ -414,7 +425,7 @@ export function AdvancedPanel() {
 
   const openManualStructureModal = () => {
     setManualStructureForm({
-      structureType: (Object.values(STRUCTURE_TYPES) as StructureType[])[0],
+      structureType: structureTypesForDimension(projectDimension)[0],
       x: '',
       y: '',
       z: '',
@@ -1200,6 +1211,8 @@ export function AdvancedPanel() {
                 </div>
               )}
             </div>
+          </>
+        )}
 
             <div>
               {/* Structures */}
@@ -1419,7 +1432,7 @@ export function AdvancedPanel() {
                       onChange={e => setSelectedStructureTypeForImport(e.target.value as StructureType)}
                       className="flex-1 rounded-md border border-gray-600 bg-gray-700 text-white px-3 py-2 text-sm focus:ring-2 focus:ring-lapis-lazuli focus:border-lapis-lazuli"
                     >
-                      {(Object.values(STRUCTURE_TYPES) as StructureType[]).map(type => (
+                      {dimensionStructureTypes.map(type => (
                         <option key={type} value={type}>
                           {STRUCTURE_DISPLAY[type].countLabel}
                         </option>
@@ -1435,7 +1448,7 @@ export function AdvancedPanel() {
                     </button>
                   </div>
                   <p className="text-xs text-gray-500">
-                    Re-importing CSV for a structure type removes all existing markers of that type project-wide, then adds from the file. Ancient cities are stored at Y -32 and ocean monuments at Y 48. Use{' '}
+                    Re-importing CSV for a structure type removes all existing markers of that type project-wide, then adds from the file.{seedInfo.seedInfo.dimension !== 'nether' ? ' Ancient cities are stored at Y -32 and ocean monuments at Y 48.' : ''} Use{' '}
                     <span className="text-gray-400">Add structure manually</span> to append a single locator without editing the CSV.
                   </p>
                   <button
@@ -1472,7 +1485,7 @@ export function AdvancedPanel() {
                         }
                         className="w-full rounded-md border border-gray-600 bg-gray-700 text-white px-3 py-2 focus:ring-2 focus:ring-lapis-lazuli focus:border-lapis-lazuli"
                       >
-                        {(Object.values(STRUCTURE_TYPES) as StructureType[]).map(type => (
+                        {dimensionStructureTypes.map(type => (
                           <option key={type} value={type}>
                             {STRUCTURE_DISPLAY[type].countLabel}
                           </option>
@@ -1630,7 +1643,7 @@ export function AdvancedPanel() {
                 {(() => {
                   const structureSubregionsByType = (r: { subregions?: { type: string; structureType?: StructureType }[] }, type: StructureType) =>
                     (r.subregions || []).filter(s => s.type === 'structure' && s.structureType === type)
-                  const structureTypes = Object.values(STRUCTURE_TYPES) as StructureType[]
+                  const structureTypes = dimensionStructureTypes
                   const rows = structureTypes.map(structureType => {
                     const subs = (region: typeof availableRegions[0]) => structureSubregionsByType(region, structureType)
                     const total = availableRegions.reduce((sum, r) => sum + subs(r).length, 0)
@@ -1714,7 +1727,7 @@ export function AdvancedPanel() {
                 })()}
                 <div className="space-y-1">
                   <h5 className="text-xs font-medium text-gray-400 uppercase tracking-wide">By structure type</h5>
-                  {[...(Object.values(STRUCTURE_TYPES) as StructureType[])]
+                  {[...dimensionStructureTypes]
                     .sort((a, b) => STRUCTURE_DISPLAY[a].countLabel.localeCompare(STRUCTURE_DISPLAY[b].countLabel))
                     .map(structureType => {
                     const items = availableRegions
@@ -1793,8 +1806,6 @@ export function AdvancedPanel() {
               </div>
             )}
             </div>
-          </>
-        )}
 
         {/* Import regions */}
         <div>

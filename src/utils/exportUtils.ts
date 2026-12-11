@@ -1,4 +1,4 @@
-import { Region, MapState, StructureType, STRUCTURE_TYPES, type AmpActivation, type Subregion } from '../types'
+import { Region, MapState, StructureType, STRUCTURE_TYPES, structureTypeAllowedInDimension, type AmpActivation, type Subregion } from '../types'
 import { getCatalogueItem } from './minecraftUtils'
 import { getEffectiveMapImage } from './mapStateUtils'
 import { scanBiomes } from './biomeScanner'
@@ -196,7 +196,7 @@ export function getRegionsYmlExportStats(
     if (!region.subregions?.length || (!includeVillages && !includeStructures)) continue
     for (const sub of region.subregions) {
       const wantVillage = sub.type === 'village' && includeVillages
-      const wantStructure = sub.type === 'structure' && includeStructures
+      const wantStructure = sub.type === 'structure' && includeStructures && structureTypeAllowedInDimension(sub.structureType, effectiveDimension)
       if (!wantVillage && !wantStructure) continue
       const block = generateSubregionYAML(
         sub,
@@ -769,7 +769,7 @@ export function buildRegionsMetaRoot(params: BuildRegionsMetaParams): Record<str
           if (villageCoords) villageRow.coords = villageCoords
           metaRegions.push(villageRow)
         }
-        if (sub.type === 'structure' && includeStructures && sub.structureType) {
+        if (sub.type === 'structure' && includeStructures && sub.structureType && structureTypeAllowedInDimension(sub.structureType, dim)) {
           usedStructureTypes.add(sub.structureType)
           const structureRow: RegionsMetaRegionRow = {
             id: yamlSubregionRegionId(sub),
