@@ -1,4 +1,4 @@
-import { Region, MapState, StructureType, STRUCTURE_TYPES, type AmpActivation, type Subregion } from '../types'
+import { Region, MapState, StructureType, STRUCTURE_TYPES, structureTypeAllowedInDimension, type AmpActivation, type Subregion } from '../types'
 import { getCatalogueItem } from './minecraftUtils'
 import { getEffectiveMapImage } from './mapStateUtils'
 import { scanBiomes } from './biomeScanner'
@@ -196,7 +196,7 @@ export function getRegionsYmlExportStats(
     if (!region.subregions?.length || (!includeVillages && !includeStructures)) continue
     for (const sub of region.subregions) {
       const wantVillage = sub.type === 'village' && includeVillages
-      const wantStructure = sub.type === 'structure' && includeStructures
+      const wantStructure = sub.type === 'structure' && includeStructures && structureTypeAllowedInDimension(sub.structureType, effectiveDimension)
       if (!wantVillage && !wantStructure) continue
       const block = generateSubregionYAML(
         sub,
@@ -516,6 +516,9 @@ const STRUCTURE_FAMILY_META: Record<StructureType, { label: string; shortLabel: 
   [STRUCTURE_TYPES.OCEAN_RUIN]: { label: 'Ocean Ruins', shortLabel: 'Ocean Ruins', counter: 'ocean_ruins_found' },
   [STRUCTURE_TYPES.OCEAN_MONUMENT]: { label: 'Ocean Monuments', shortLabel: 'Monuments', counter: 'ocean_monuments_found' },
   [STRUCTURE_TYPES.RUINED_PORTAL]: { label: 'Ruined Portals', shortLabel: 'Portals', counter: 'ruined_portals_found' },
+  [STRUCTURE_TYPES.NETHER_FORTRESS]: { label: 'Nether Fortresses', shortLabel: 'Fortresses', counter: 'nether_fortresses_found' },
+  [STRUCTURE_TYPES.BASTION]: { label: 'Bastion Remnants', shortLabel: 'Bastions', counter: 'bastions_found' },
+  [STRUCTURE_TYPES.NETHER_RUINED_PORTAL]: { label: 'Nether Ruined Portals', shortLabel: 'Nether Portals', counter: 'nether_ruined_portals_found' },
 }
 
 function pickStructureFamilies(usedTypes: Set<StructureType>): Record<string, { label: string; shortLabel: string; counter: string }> {
@@ -753,9 +756,9 @@ export function buildRegionsMetaRoot(params: BuildRegionsMetaParams): Record<str
       metaRegions.push(soulRow)
     }
 
-    if ((includeVillages || includeStructures) && dim !== 'nether' && region.subregions) {
+    if (region.subregions) {
       for (const sub of region.subregions) {
-        if (sub.type === 'village' && includeVillages) {
+        if (sub.type === 'village' && includeVillages && dim !== 'nether') {
           const villageRow: RegionsMetaRegionRow = {
             id: toRegionId(sub.name),
             world: dim,
@@ -766,7 +769,7 @@ export function buildRegionsMetaRoot(params: BuildRegionsMetaParams): Record<str
           if (villageCoords) villageRow.coords = villageCoords
           metaRegions.push(villageRow)
         }
-        if (sub.type === 'structure' && includeStructures && sub.structureType) {
+        if (sub.type === 'structure' && includeStructures && sub.structureType && structureTypeAllowedInDimension(sub.structureType, dim)) {
           usedStructureTypes.add(sub.structureType)
           const structureRow: RegionsMetaRegionRow = {
             id: yamlSubregionRegionId(sub),

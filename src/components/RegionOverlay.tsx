@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { MapState, Region, EditMode, HighlightMode, Subregion, WorldCoordinate, ChallengeLevel, StructureType, STRUCTURE_TYPES } from '../types'
+import { MapState, Region, EditMode, HighlightMode, Subregion, WorldCoordinate, ChallengeLevel, StructureType, STRUCTURE_TYPES, structureTypeAllowedInDimension, type StructureDimension } from '../types'
 import { worldToPixel, imageToCanvas, canvasToImage, pixelToWorld } from '../utils/coordinateUtils'
 import { getEffectiveMapImage } from '../utils/mapStateUtils'
 import { scanBiomesWithCentroids } from '../utils/biomeScanner'
@@ -43,6 +43,9 @@ const STRUCTURE_MARKER_STYLE: Record<StructureType, { fillSelected: string; fill
   [STRUCTURE_TYPES.OCEAN_RUIN]: { fillSelected: 'rgba(100, 160, 200, 1)', fillUnselected: 'rgba(100, 160, 200, 0.85)' },
   [STRUCTURE_TYPES.OCEAN_MONUMENT]: { fillSelected: 'rgba(32, 148, 136, 1)', fillUnselected: 'rgba(32, 148, 136, 0.85)' },
   [STRUCTURE_TYPES.RUINED_PORTAL]: { fillSelected: 'rgba(170, 90, 220, 1)', fillUnselected: 'rgba(170, 90, 220, 0.85)' },
+  [STRUCTURE_TYPES.NETHER_FORTRESS]: { fillSelected: 'rgba(160, 40, 40, 1)', fillUnselected: 'rgba(160, 40, 40, 0.85)' },
+  [STRUCTURE_TYPES.BASTION]: { fillSelected: 'rgba(196, 150, 60, 1)', fillUnselected: 'rgba(196, 150, 60, 0.85)' },
+  [STRUCTURE_TYPES.NETHER_RUINED_PORTAL]: { fillSelected: 'rgba(130, 70, 190, 1)', fillUnselected: 'rgba(130, 70, 190, 0.85)' },
 }
 
 /** Map fill for `region.isWater` (ocean / sea / lake). */
@@ -108,6 +111,7 @@ interface RegionOverlayProps {
   hiddenBiomeLabels?: Set<string>
   showBiomeLabels?: boolean
   regionFillOpacity?: number
+  dimension?: StructureDimension
 }
 
 export function RegionOverlay({ 
@@ -133,7 +137,8 @@ export function RegionOverlay({
   isolatedMode = false,
   hiddenBiomeLabels,
   showBiomeLabels = false,
-  regionFillOpacity = 0.2
+  regionFillOpacity = 0.2,
+  dimension = 'overworld'
 }: RegionOverlayProps) {
   const overlayRef = useRef<HTMLCanvasElement>(null)
   const img = getEffectiveMapImage(mapState)
@@ -174,7 +179,10 @@ export function RegionOverlay({
         if (region.subregions) {
           region.subregions.forEach(subregion => {
             const isStructure = subregion.type === 'structure' && subregion.structureType
-            const hidden = isStructure && highlightMode.visibleStructureTypes?.[subregion.structureType!] === false
+            const hidden = isStructure && (
+              highlightMode.visibleStructureTypes?.[subregion.structureType!] === false ||
+              !structureTypeAllowedInDimension(subregion.structureType, dimension)
+            )
             if (!hidden) {
               const isHighlighted = isStructure && highlightMode.highlightedStructureType === subregion.structureType
               drawVillage(ctx, subregion, mapState, img, region.id === selectedRegionId, highlightMode.showNames, isHighlighted)

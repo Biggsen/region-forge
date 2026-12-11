@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from 'react'
-import { Region, ChallengeLevel, StructureType, STRUCTURE_TYPES, type AmpKind } from '../types'
+import { Region, ChallengeLevel, StructureType, STRUCTURE_TYPES, structureTypeAllowedInDimension, type AmpKind } from '../types'
 import { DEFAULT_EDIT_MODE, editModeForMove, editModeForSplit } from '../utils/editModeUtils'
 import { useRegionHighlight } from './useRegionHighlight'
 import { useRegionEditMode } from './useRegionEditMode'
@@ -392,6 +392,9 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
   }, [regions, dimension])
 
   const importStructuresFromCSV = useCallback((csvContent: string, structureType: StructureType) => {
+    if (!structureTypeAllowedInDimension(structureType, dimension)) {
+      throw new Error('That structure type does not belong to this project dimension')
+    }
     try {
       const rows = parseVillageCSV(csvContent)
       const results = {
@@ -482,7 +485,7 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
       console.error('Failed to import structures:', error)
       throw new Error(`Failed to parse structure CSV data for ${structureType}`)
     }
-  }, [regions])
+  }, [regions, dimension])
 
   const importHeartsFromCSV = useCallback((csvContent: string) => {
     const rows = parseRegionHeartImportRows(csvContent)
@@ -585,6 +588,7 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
         name?: string
       }
     ): boolean => {
+      if (!structureTypeAllowedInDimension(payload.structureType, dimension)) return false
       let added = false
       setRegions(prev => {
         const region = prev.find(r => r.id === regionId)
@@ -607,7 +611,7 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
       })
       return added
     },
-    []
+    [dimension]
   )
 
   const removeSubregionFromRegion = useCallback((regionId: string, subregionId: string) => {

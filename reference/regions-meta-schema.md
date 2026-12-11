@@ -67,10 +67,10 @@ Unknown keys on a region object are ignored.
 | `heart`  | Region heart (e.g. `heart_of_xyz`). Uses heart-specific crates/counters. Counts toward main exploration metrics. |
 | `nerve`  | Region nerve (e.g. `nerve_of_xyz`). Parallel gameplay anchor to a heart; consumer plugins may treat it like a heart or separately. Use **`discover.method: on_enter`** (same convention as `heart`). **Overworld only:** Region Forge emits `kind: nerve` rows only when the export `world` is `overworld`. Nether and End exports must not include nerve rows (there is no `nether_nerve` / `end_nerve` split in this schema). |
 | `soul`   | Region soul (e.g. `soul_of_xyz`). Parallel gameplay anchor to a heart and a nerve; consumer plugins may treat it like a heart or separately. Use **`discover.method: on_enter`** (same convention as `heart`). **Overworld only:** Region Forge emits `kind: soul` rows only when the export `world` is `overworld`. Nether and End exports must not include soul rows (there is no `nether_soul` / `end_soul` split in this schema). |
-| `structure` | WorldGen / POI footprint (ancient city, desert well, igloo, etc.). **Does not** count toward main exploration totals. Uses separate AA counters, CE rules, and TAB scoreboard lines defined via `structureFamilies` and `structureType`. Display strings are derived from `id` (unique snake_case ids). Region Forge emits `kind: structure` rows for **overworld and end** when structure markers are included and the parent region is enabled. Nether exports omit `kind: structure` rows. |
+| `structure` | WorldGen / POI footprint (ancient city, desert well, igloo, nether fortress, bastion, etc.). **Does not** count toward main exploration totals. Uses separate AA counters, CE rules, and TAB scoreboard lines defined via `structureFamilies` and `structureType`. Display strings are derived from `id` (unique snake_case ids). Region Forge emits `kind: structure` rows for **overworld, nether, and end** when structure markers are included and the parent region is enabled. Each dimension has its own structure types (e.g., `nether_fortress`, `bastion`, `nether_ruined_portal` for nether). |
 | `water` | Large water body (ocean, sea, lake). Discoverable: use **`discover.method: on_enter`**. Region Forge exports the row and does not calculate `total_discovered`; mc-plugin-manager decides its contribution to progression. Water regions contribute to `total_discovered` through MCPM and ExplorationCore. Live WorldGuard region for **LevelledMobs** `regionBands` and TAB region-name difficulty coloring when bands are set. Optional metadata (`biomes`, `description`, `theme`, etc.) is allowed. **Overworld only:** Region Forge emits `kind: water` rows only when the export `world` is `overworld`. Nether and End exports must not include water rows. |
 
-When `kind` is `structure`, **`structureType` is required** and must be one of the keys in `structureFamilies` for this export. Region Forge writes these rows for overworld and end. A nether export has no `kind: structure` rows.
+When `kind` is `structure`, **`structureType` is required** and must be one of the keys in `structureFamilies` for this export. Region Forge writes these rows for overworld, nether, and end, with dimension-specific structure types (e.g., nether has `nether_fortress`, `bastion`, `nether_ruined_portal`).
 
 When `kind` is `water`, **`structureType` must be omitted**, the file’s root `world` must be `overworld`, and **`discover.method` should be `on_enter`**. Region Forge exports the row as discoverable and does not calculate `total_discovered`.
 
@@ -81,19 +81,22 @@ When `kind` is `nerve` or `soul`, **`discover.method` should be `on_enter`** (sa
 | `structureType`   | Typical use |
 |-------------------|-------------|
 | `ancient_city`    | Ancient Cities |
+| `bastion`         | Bastion Remnants (Nether) |
 | `buried_treasure` | Buried Treasures |
 | `desert_pyramid`  | Desert Pyramids |
 | `desert_well`     | Desert Wells |
 | `igloo`           | Igloos |
 | `jungle_temple`   | Jungle Temples |
+| `nether_fortress` | Nether Fortresses (Nether) |
+| `nether_ruined_portal` | Nether Ruined Portals (Nether) |
 | `ocean_ruin`      | Ocean Ruins |
 | `ocean_monument`  | Ocean Monuments |
 | `pillager_outpost`| Pillager Outposts |
+| `ruined_portal`   | Ruined Portals (Overworld) |
+| `shipwreck`       | Shipwrecks |
+| `swamp_hut`       | Swamp Huts |
 | `trail_ruins`     | Trail Ruins |
 | `woodland_mansion`| Woodland Mansions |
-| `swamp_hut`       | Swamp Huts |
-| `shipwreck`       | Shipwrecks |
-| `ruined_portal`   | Ruined Portals |
 
 ### 3.3 `discover` Object
 
@@ -213,7 +216,7 @@ Region Forge may add these fields on **`kind: heart`**, **`kind: nerve`**, and *
 
 `activationStructure` is the exported region id of that structure, produced by the same function that names `kind: structure` rows and WorldGuard structure keys (`yamlSubregionRegionId`). For a structure stored internally as `structure_ocean_ruin_99` and displayed as Lost Coralreach, the value is `lost_coralreach`. When a `kind: structure` row or a WorldGuard region key is present, the string matches that id. A clue may be multiline; Region Forge exports it as a YAML literal block scalar (`|`), the same way as `description`.
 
-An `activationStructure` reference may be present even when the corresponding structure metadata row is absent. In particular, Nether heart rows may carry an `activationStructure` reference although Nether exports never include `kind: structure` rows. The row can also be absent when structure markers are toggled off or the structure's parent region is disabled. The AMP row still carries the id.
+An `activationStructure` reference may be present even when the corresponding structure metadata row is absent. The structure row can be absent when structure markers are toggled off or the structure's parent region is disabled. The AMP row still carries the id reference.
 
 The reference remains scoped to the file's world. It belongs to the AMP row's `world`, which matches the file's root `world`. Consumers must tolerate unresolved structure references and must not attempt cross-world resolution. Hearts may carry the reference in an overworld, nether, or end export. Nerve and soul rows exist only in overworld exports, so their references appear only there.
 
@@ -554,7 +557,7 @@ regions:
 
 - **`kind: structure` and `structureType`**  
   - If `kind` is `structure`, `structureType` must be set and should appear under `structureFamilies`. Mc-plugin-manager may skip or reject regions that violate this.  
-  - Region Forge emits `kind: structure` rows for overworld and end when structure markers are included and the parent region is enabled. Nether exports omit those rows.  
+  - Region Forge emits `kind: structure` rows for the structure families that belong to the export dimension when structure markers are included and the parent region is enabled. Overworld and End exports omit Nether families. Nether exports include `nether_fortress`, `bastion`, and `nether_ruined_portal`, and omit overworld families.  
   - **Denominators** for TAB and AA structure tiers: derive from the **count** of imported regions per `structureType`, not from fixed numbers in `structureFamilies`.
 
 - **`structureFamilies`**  
@@ -573,7 +576,7 @@ regions:
   - This is not the region `items` array (§3.7).
 
 - **`activationStructure`, `locationClue`, and `activationClue`**  
-  - Optional, and only meaningful on `kind: heart`, `nerve`, and `soul`. `activationStructure` is the exported structure region id (§3.11), the same string as a `kind: structure` row `id` and the WorldGuard structure key when those entries exist. The reference may be present when the matching `kind: structure` row is absent. Nether heart rows may carry it although Nether exports never include `kind: structure` rows. The row can also be absent when structure markers are toggled off or the structure's parent region is disabled.  
+  - Optional, and only meaningful on `kind: heart`, `nerve`, and `soul`. `activationStructure` is the exported structure region id (§3.11), the same string as a `kind: structure` row `id` and the WorldGuard structure key when those entries exist. The reference may be present when the matching `kind: structure` row is absent (e.g., when structure markers are toggled off or the structure's parent region is disabled).  
   - The reference stays scoped to the file's `world`. Consumers must tolerate an unresolved reference and must not resolve it against another world's regions. Hearts may carry it in an overworld, nether, or end file. Nerve and soul rows exist only in overworld files.  
   - `locationClue` requires `activationStructure`. Omit `locationClue` unless `activationStructure` is exported and the text is non-empty after trimming.  
   - `activationClue` requires `activationItem`. Omit `activationClue` unless an activation item is assigned and the text is non-empty after trimming.  
@@ -609,7 +612,8 @@ The version column is the documentation revision. It is separate from the YAML `
 | 2.9    | Added **`kind: soul`** (e.g. `soul_of_<region>`): overworld-only; Region Forge and valid exports must not emit soul rows for `world: nether` or `world: end`. **`discover.method: on_enter`**. Legacy `recipeId` enum gains `soul` (no `nether_soul` / `end_soul`). §10 example includes a soul row next to its paired nerve. |
 | 3.0    | Added optional **`activationItem`** on `kind: heart`, `nerve`, and `soul` (§3.10): one VZ price-guide item (`id`, `name`) for that AMP. Omitted when unassigned. Distinct from region `items`. Format integer stays `1`. |
 | 3.1    | Added optional **`activationStructure`**, **`locationClue`**, and **`activationClue`** on `kind: heart`, `nerve`, and `soul` (§3.11). `activationStructure` is a same-world structure id scoped to the file's `world`; the matching structure row may be absent. `locationClue` requires `activationStructure`. `activationClue` requires `activationItem`. Each field is omitted when its condition is not met. Format integer stays `1`. |
-| 3.2    | §3.11 and §12: an `activationStructure` reference may be present when the structure metadata row is absent. Nether heart rows may carry one although Nether exports never include `kind: structure` rows. The reference stays scoped to the file's world. Consumers tolerate unresolved references and do not resolve them across worlds. Export behaviour is unchanged. Format integer stays `1`. |
+| 3.2    | §3.11 and §12: an `activationStructure` reference may be present when the structure metadata row is absent. The reference stays scoped to the file's world. Consumers tolerate unresolved references and do not resolve them across worlds. Export behaviour is unchanged. Format integer stays `1`. |
+| 3.3    | **Nether structure support**: Region Forge now exports `kind: structure` rows for nether dimension (previously omitted). Added nether-specific structure types: `nether_fortress`, `bastion`, `nether_ruined_portal`. Updated §3.2 to reflect that all three dimensions (overworld, nether, end) can have structure exports. Format integer stays `1`. |
 
 ---
 

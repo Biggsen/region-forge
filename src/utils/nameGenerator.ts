@@ -1587,3 +1587,469 @@ export {
   generateShipwreckShipNames,
   generateShipwreckShipName as generateShipwreckName,
 } from './shipwreckShipNameGenerator'
+
+// Nether Fortress Name Generator — ancient military/sorcery places, distinct from Piglin bastions.
+
+const NETHER_FORTRESS_PREFIXES = [
+  'Ash', 'Ember', 'Cinder', 'Flame', 'Blaze', 'Inferno', 'Dread', 'Doom', 'Soul', 'Shadow',
+  'Void', 'Wither', 'Bone', 'Basalt', 'Obsidian', 'Crimson', 'Scorch', 'Soot', 'Grim', 'Black',
+  'Blood', 'Brim', 'Nether', 'Wart', 'Wraith', 'Hollow', 'Night', 'Ruin', 'Magma', 'Pyre'
+] as const
+
+const NETHER_FORTRESS_SUFFIXES = [
+  'Watch', 'Gate', 'Spire', 'Reach', 'Fall', 'Hold', 'Keep', 'Crown', 'Throne', 'Veil',
+  'Scar', 'Rift', 'Deep', 'Hollow', 'Guard', 'Ward', 'Forge', 'Bane', 'Wrath', 'March',
+  'End', 'Rise', 'Bridge', 'Pass'
+] as const
+
+const NETHER_FORTRESS_NOUNS = [
+  'Fortress', 'Citadel', 'Keep', 'Spire', 'Tower', 'Stronghold', 'Sanctum', 'Halls', 'Ramparts',
+  'Garrison', 'Bulwark', 'Watchtower', 'Monastery', 'Temple', 'Sepulchre', 'Crucible', 'Shrine',
+  'Necropolis', 'Cathedral', 'Dominion'
+] as const
+
+const NETHER_FORTRESS_ANCIENT_NAMES = [
+  'Azrath', 'Valthor', 'Malachar', 'Netharis', 'Zareth', 'Velkar', 'Thalrath', 'Mordren',
+  'Kaeloth', 'Vorath', 'Azhur', 'Sarthos', 'Morvane', 'Xaleth', 'Belrath', 'Otharis',
+  'Vael', 'Zorath', 'Narveth', 'Kaldris'
+] as const
+
+const NETHER_FORTRESS_ADJECTIVES = [
+  'Forsaken', 'Ashen', 'Blackened', 'Accursed', 'Eternal', 'Hollow', 'Scorched', 'Veiled',
+  'Fallen', 'Shattered', 'Silent', 'Forgotten', 'Desecrated', 'Sealed', 'Sunken', 'Blighted',
+  'Withered', 'Crimson', 'Nameless', 'Desolate'
+] as const
+
+/** Already include leading "the" for "{noun} of {phrase}" → Fortress of the Black Sun. */
+const NETHER_FORTRESS_THEMATIC_PHRASES = [
+  'the Eternal Flame', 'the Hollow King', 'the Ashen Order', 'the Silent Legion',
+  'the First Flame', 'the Black Sun', 'the Withered', 'the Lost Souls',
+  'the Burning Crown', 'the Nameless', 'the Crimson Order', 'the Last Watch',
+  'the Fallen', 'the Undying', 'the Pale Flame', 'the Broken Seal'
+] as const
+
+type NetherFortressPatternId =
+  | 'compound'
+  | 'compound_noun'
+  | 'noun_of_ancient'
+  | 'ancient_possessive'
+  | 'noun_of_theme'
+  | 'the_adjective_noun'
+  | 'ancient_noun'
+  | 'ancient_alone'
+
+const NETHER_FORTRESS_PATTERN_WEIGHTS: { id: NetherFortressPatternId; weight: number }[] = [
+  { id: 'compound', weight: 25 },
+  { id: 'compound_noun', weight: 20 },
+  { id: 'noun_of_ancient', weight: 15 },
+  { id: 'ancient_possessive', weight: 10 },
+  { id: 'noun_of_theme', weight: 10 },
+  { id: 'the_adjective_noun', weight: 10 },
+  { id: 'ancient_noun', weight: 5 },
+  { id: 'ancient_alone', weight: 5 },
+]
+
+const NETHER_FORTRESS_PATTERN_WEIGHT_TOTAL = NETHER_FORTRESS_PATTERN_WEIGHTS.reduce(
+  (s, p) => s + p.weight,
+  0
+)
+
+function netherFortressTokenNorm(token: string): string {
+  return token.toLowerCase().replace(/[^a-z]/g, '')
+}
+
+/** Prefix + lowercased suffix → Witherwatch, Ashveil, Crimsonward. */
+function netherFortressCompound(prefix: string, suffix: string): string {
+  return `${prefix}${suffix.toLowerCase()}`
+}
+
+function pickNetherFortressWeightedPattern(): NetherFortressPatternId {
+  let r = Math.random() * NETHER_FORTRESS_PATTERN_WEIGHT_TOTAL
+  for (const { id, weight } of NETHER_FORTRESS_PATTERN_WEIGHTS) {
+    r -= weight
+    if (r <= 0) return id
+  }
+  return NETHER_FORTRESS_PATTERN_WEIGHTS[0].id
+}
+
+function buildNetherFortressCandidate(pattern: NetherFortressPatternId): string {
+  const prefix = () => pick(NETHER_FORTRESS_PREFIXES)
+  const suffix = () => pick(NETHER_FORTRESS_SUFFIXES)
+  const noun = () => pick(NETHER_FORTRESS_NOUNS)
+  const ancient = () => pick(NETHER_FORTRESS_ANCIENT_NAMES)
+  const adjective = () => pick(NETHER_FORTRESS_ADJECTIVES)
+  const theme = () => pick(NETHER_FORTRESS_THEMATIC_PHRASES)
+
+  switch (pattern) {
+    case 'compound':
+      return netherFortressCompound(prefix(), suffix())
+    case 'compound_noun':
+      return `${netherFortressCompound(prefix(), suffix())} ${noun()}`
+    case 'noun_of_ancient':
+      return `${noun()} of ${ancient()}`
+    case 'ancient_possessive':
+      return `${ancient()}'s ${noun()}`
+    case 'noun_of_theme':
+      return `${noun()} of ${theme()}`
+    case 'the_adjective_noun':
+      return `The ${adjective()} ${noun()}`
+    case 'ancient_noun':
+      return `${ancient()} ${noun()}`
+    case 'ancient_alone':
+      return ancient()
+    default:
+      return netherFortressCompound(prefix(), suffix())
+  }
+}
+
+function parseNetherFortressCompound(compound: string): { prefix: string; suffix: string } | null {
+  let best: { prefix: string; suffix: string } | null = null
+  for (const prefix of NETHER_FORTRESS_PREFIXES) {
+    for (const suffix of NETHER_FORTRESS_SUFFIXES) {
+      if (netherFortressCompound(prefix, suffix) !== compound) continue
+      if (best == null || prefix.length > best.prefix.length) {
+        best = { prefix, suffix }
+      }
+    }
+  }
+  return best
+}
+
+function netherFortressCompoundIsClean(prefix: string, suffix: string): boolean {
+  const p = netherFortressTokenNorm(prefix)
+  const s = netherFortressTokenNorm(suffix)
+  if (p === s) return false
+  if (p.length >= 3 && s.startsWith(p)) return false
+  if (s.length >= 3 && p.endsWith(s)) return false
+  return true
+}
+
+function netherFortressCompoundPairsCleanlyWithNoun(
+  prefix: string,
+  suffix: string,
+  noun: string
+): boolean {
+  if (!netherFortressCompoundIsClean(prefix, suffix)) return false
+  const n = netherFortressTokenNorm(noun)
+  const p = netherFortressTokenNorm(prefix)
+  const s = netherFortressTokenNorm(suffix)
+  if (n === p || n === s) return false
+  // Flamespire Spire / Bonewatch Watchtower
+  if (s.length >= 3 && n.startsWith(s)) return false
+  if (p.length >= 3 && n.startsWith(p)) return false
+  return true
+}
+
+/**
+ * Rejects stutter compounds (Shadowshadow), prefix/suffix echoes (Dreadkeep Keep, Flamespire Spire),
+ * and adjacent duplicate tokens. Accepts only the weighted fortress patterns.
+ */
+export function isValidNetherFortressName(name: string): boolean {
+  const trimmed = name.trim().replace(/\s+/g, ' ')
+  if (trimmed.length === 0) return false
+
+  const tokens = trimmed.split(' ')
+  const norms = tokens.map(netherFortressTokenNorm)
+  for (let i = 0; i < norms.length - 1; i++) {
+    if (norms[i] !== '' && norms[i] === norms[i + 1]) return false
+  }
+
+  // {prefix}{suffix}
+  if (tokens.length === 1) {
+    if ((NETHER_FORTRESS_ANCIENT_NAMES as readonly string[]).includes(tokens[0])) {
+      return true
+    }
+    const parsed = parseNetherFortressCompound(tokens[0])
+    return parsed != null && netherFortressCompoundIsClean(parsed.prefix, parsed.suffix)
+  }
+
+  // The {adjective} {noun}
+  if (tokens.length === 3 && tokens[0] === 'The') {
+    return (NETHER_FORTRESS_ADJECTIVES as readonly string[]).includes(tokens[1])
+      && (NETHER_FORTRESS_NOUNS as readonly string[]).includes(tokens[2])
+  }
+
+  // {ancientName}'s {noun}
+  const possessive = /^(.+)'s (.+)$/.exec(trimmed)
+  if (possessive) {
+    return (NETHER_FORTRESS_ANCIENT_NAMES as readonly string[]).includes(possessive[1])
+      && (NETHER_FORTRESS_NOUNS as readonly string[]).includes(possessive[2])
+  }
+
+  // {noun} of {thematicPhrase}  (phrase already starts with "the")
+  const ofTheme = /^(.+) of (the .+)$/.exec(trimmed)
+  if (ofTheme) {
+    return (NETHER_FORTRESS_NOUNS as readonly string[]).includes(ofTheme[1])
+      && (NETHER_FORTRESS_THEMATIC_PHRASES as readonly string[]).includes(ofTheme[2])
+  }
+
+  // {noun} of {ancientName}
+  const ofAncient = /^(.+) of (.+)$/.exec(trimmed)
+  if (ofAncient) {
+    return (NETHER_FORTRESS_NOUNS as readonly string[]).includes(ofAncient[1])
+      && (NETHER_FORTRESS_ANCIENT_NAMES as readonly string[]).includes(ofAncient[2])
+  }
+
+  if (tokens.length === 2) {
+    // {ancientName} {noun}
+    if (
+      (NETHER_FORTRESS_ANCIENT_NAMES as readonly string[]).includes(tokens[0])
+      && (NETHER_FORTRESS_NOUNS as readonly string[]).includes(tokens[1])
+    ) {
+      return true
+    }
+    // {prefix}{suffix} {noun}
+    if ((NETHER_FORTRESS_NOUNS as readonly string[]).includes(tokens[1])) {
+      const parsed = parseNetherFortressCompound(tokens[0])
+      return parsed != null
+        && netherFortressCompoundPairsCleanlyWithNoun(parsed.prefix, parsed.suffix, tokens[1])
+    }
+  }
+
+  return false
+}
+
+function tryBuildNetherFortressName(): string {
+  return buildNetherFortressCandidate(pickNetherFortressWeightedPattern()).replace(/\s+/g, ' ').trim()
+}
+
+const NETHER_FORTRESS_MAX_ATTEMPTS = 64
+
+export function generateNetherFortressName(): string {
+  for (let i = 0; i < NETHER_FORTRESS_MAX_ATTEMPTS; i++) {
+    const candidate = tryBuildNetherFortressName()
+    if (isValidNetherFortressName(candidate)) return candidate
+  }
+  return netherFortressCompound(NETHER_FORTRESS_PREFIXES[0], NETHER_FORTRESS_SUFFIXES[0])
+}
+
+export function generateNetherFortressNames(count: number): string[] {
+  const results = new Set<string>()
+  const maxAttempts = Math.max(count * 200, 5000)
+  let attempts = 0
+  while (results.size < count && attempts < maxAttempts) {
+    attempts++
+    const candidate = tryBuildNetherFortressName()
+    if (isValidNetherFortressName(candidate) && !results.has(candidate)) {
+      results.add(candidate)
+    }
+  }
+  return Array.from(results)
+}
+
+// Bastion Remnant Name Generator — settlement-style place names, not ruined-building labels.
+
+const BASTION_PREFIXES = [
+  'Ash', 'Ember', 'Cinder', 'Black', 'Gold', 'Gild', 'Blood', 'Bone', 'Iron', 'Dread',
+  'Flame', 'Soot', 'Scorch', 'Grim', 'Char', 'Obsidian', 'Molten', 'Crimson', 'Soul', 'Brim',
+  'Smoulder'
+] as const
+
+const BASTION_SUFFIXES = [
+  'Hold', 'Keep', 'Guard', 'Reach', 'Fall', 'Deep', 'Maw', 'Hollow', 'Forge', 'Vault',
+  'Spire', 'Gate', 'Watch', 'Scar', 'Crown', 'Fang', 'Wrath', 'Hearth', 'Throne', 'Bane'
+] as const
+
+const BASTION_NOUNS = [
+  'Bastion', 'Citadel', 'Stronghold', 'Keep', 'Treasury', 'Vault', 'Halls', 'Ruins',
+  'Chambers', 'Palace', 'Sanctum', 'Dominion', 'Bulwark', 'Ramparts', 'Garrison'
+] as const
+
+const BASTION_PIGLIN_NAMES = [
+  'Ghorak', 'Brakk', 'Thurgan', 'Vargash', 'Krul', 'Morgath', 'Zhurak', 'Drazhul',
+  'Gorvath', 'Kharzug', 'Grond', 'Urgath', 'Vorgul', 'Rhogar', 'Throkk', 'Zargoth'
+] as const
+
+const BASTION_ADJECTIVES = [
+  'Gilded', 'Forsaken', 'Sunken', 'Fallen', 'Hollow', 'Blackened', 'Scorched', 'Sealed',
+  'Forgotten', 'Accursed', 'Shattered', 'Buried', 'Ancient', 'Desecrated', 'Withered', 'Broken'
+] as const
+
+type BastionPatternId =
+  | 'compound'
+  | 'compound_noun'
+  | 'piglin_possessive'
+  | 'noun_of_piglin'
+  | 'the_adjective_noun'
+  | 'piglin_noun'
+  | 'noun_of_compound_clan'
+
+const BASTION_PATTERN_WEIGHTS: { id: BastionPatternId; weight: number }[] = [
+  { id: 'compound', weight: 25 },
+  { id: 'compound_noun', weight: 20 },
+  { id: 'piglin_possessive', weight: 15 },
+  { id: 'noun_of_piglin', weight: 15 },
+  { id: 'the_adjective_noun', weight: 10 },
+  { id: 'piglin_noun', weight: 10 },
+  { id: 'noun_of_compound_clan', weight: 5 },
+]
+
+const BASTION_PATTERN_WEIGHT_TOTAL = BASTION_PATTERN_WEIGHTS.reduce((s, p) => s + p.weight, 0)
+
+function bastionTokenNorm(token: string): string {
+  return token.toLowerCase().replace(/[^a-z]/g, '')
+}
+
+/** Prefix + lowercased suffix → Ashhold, Blackfang, Crimsonfall. */
+function bastionCompound(prefix: string, suffix: string): string {
+  return `${prefix}${suffix.toLowerCase()}`
+}
+
+function pickBastionWeightedPattern(): BastionPatternId {
+  let r = Math.random() * BASTION_PATTERN_WEIGHT_TOTAL
+  for (const { id, weight } of BASTION_PATTERN_WEIGHTS) {
+    r -= weight
+    if (r <= 0) return id
+  }
+  return BASTION_PATTERN_WEIGHTS[0].id
+}
+
+function buildBastionCandidate(pattern: BastionPatternId): string {
+  const prefix = () => pick(BASTION_PREFIXES)
+  const suffix = () => pick(BASTION_SUFFIXES)
+  const noun = () => pick(BASTION_NOUNS)
+  const piglin = () => pick(BASTION_PIGLIN_NAMES)
+  const adjective = () => pick(BASTION_ADJECTIVES)
+
+  switch (pattern) {
+    case 'compound':
+      return bastionCompound(prefix(), suffix())
+    case 'compound_noun':
+      return `${bastionCompound(prefix(), suffix())} ${noun()}`
+    case 'piglin_possessive':
+      return `${piglin()}'s ${noun()}`
+    case 'noun_of_piglin':
+      return `${noun()} of ${piglin()}`
+    case 'the_adjective_noun':
+      return `The ${adjective()} ${noun()}`
+    case 'piglin_noun':
+      return `${piglin()} ${noun()}`
+    case 'noun_of_compound_clan':
+      return `${noun()} of the ${bastionCompound(prefix(), suffix())} Clan`
+    default:
+      return bastionCompound(prefix(), suffix())
+  }
+}
+
+function parseBastionCompound(compound: string): { prefix: string; suffix: string } | null {
+  let best: { prefix: string; suffix: string } | null = null
+  for (const prefix of BASTION_PREFIXES) {
+    for (const suffix of BASTION_SUFFIXES) {
+      if (bastionCompound(prefix, suffix) !== compound) continue
+      if (best == null || prefix.length > best.prefix.length) {
+        best = { prefix, suffix }
+      }
+    }
+  }
+  return best
+}
+
+function bastionCompoundIsClean(prefix: string, suffix: string): boolean {
+  const p = bastionTokenNorm(prefix)
+  const s = bastionTokenNorm(suffix)
+  if (p === s) return false
+  if (p.length >= 3 && s.startsWith(p)) return false
+  if (s.length >= 3 && p.endsWith(s)) return false
+  return true
+}
+
+function bastionCompoundPairsCleanlyWithNoun(prefix: string, suffix: string, noun: string): boolean {
+  if (!bastionCompoundIsClean(prefix, suffix)) return false
+  const n = bastionTokenNorm(noun)
+  return n !== bastionTokenNorm(prefix) && n !== bastionTokenNorm(suffix)
+}
+
+/**
+ * Rejects stutter compounds (Goldgold), prefix/suffix echoes (Ashkeep Keep, Vaulthold Vault),
+ * and adjacent duplicate tokens. Accepts only the weighted bastion patterns.
+ */
+export function isValidBastionName(name: string): boolean {
+  const trimmed = name.trim().replace(/\s+/g, ' ')
+  if (trimmed.length === 0) return false
+
+  const tokens = trimmed.split(' ')
+  const norms = tokens.map(bastionTokenNorm)
+  for (let i = 0; i < norms.length - 1; i++) {
+    if (norms[i] !== '' && norms[i] === norms[i + 1]) return false
+  }
+
+  // {prefix}{suffix}
+  if (tokens.length === 1) {
+    const parsed = parseBastionCompound(tokens[0])
+    return parsed != null && bastionCompoundIsClean(parsed.prefix, parsed.suffix)
+  }
+
+  // The {adjective} {noun}
+  if (tokens.length === 3 && tokens[0] === 'The') {
+    return (BASTION_ADJECTIVES as readonly string[]).includes(tokens[1])
+      && (BASTION_NOUNS as readonly string[]).includes(tokens[2])
+  }
+
+  // {piglinName}'s {noun}
+  const possessive = /^(.+)'s (.+)$/.exec(trimmed)
+  if (possessive) {
+    return (BASTION_PIGLIN_NAMES as readonly string[]).includes(possessive[1])
+      && (BASTION_NOUNS as readonly string[]).includes(possessive[2])
+  }
+
+  // {noun} of the {prefix}{suffix} Clan
+  const ofClan = /^(.+) of the (.+) Clan$/.exec(trimmed)
+  if (ofClan) {
+    if (!(BASTION_NOUNS as readonly string[]).includes(ofClan[1])) return false
+    const parsed = parseBastionCompound(ofClan[2])
+    return parsed != null && bastionCompoundPairsCleanlyWithNoun(parsed.prefix, parsed.suffix, ofClan[1])
+  }
+
+  // {noun} of {piglinName}
+  const ofPiglin = /^(.+) of (.+)$/.exec(trimmed)
+  if (ofPiglin) {
+    return (BASTION_NOUNS as readonly string[]).includes(ofPiglin[1])
+      && (BASTION_PIGLIN_NAMES as readonly string[]).includes(ofPiglin[2])
+  }
+
+  if (tokens.length === 2) {
+    // {piglinName} {noun}
+    if (
+      (BASTION_PIGLIN_NAMES as readonly string[]).includes(tokens[0])
+      && (BASTION_NOUNS as readonly string[]).includes(tokens[1])
+    ) {
+      return true
+    }
+    // {prefix}{suffix} {noun}
+    if ((BASTION_NOUNS as readonly string[]).includes(tokens[1])) {
+      const parsed = parseBastionCompound(tokens[0])
+      return parsed != null && bastionCompoundPairsCleanlyWithNoun(parsed.prefix, parsed.suffix, tokens[1])
+    }
+  }
+
+  return false
+}
+
+function tryBuildBastionName(): string {
+  return buildBastionCandidate(pickBastionWeightedPattern()).replace(/\s+/g, ' ').trim()
+}
+
+const BASTION_MAX_ATTEMPTS = 64
+
+export function generateBastionName(): string {
+  for (let i = 0; i < BASTION_MAX_ATTEMPTS; i++) {
+    const candidate = tryBuildBastionName()
+    if (isValidBastionName(candidate)) return candidate
+  }
+  // Deterministic fallback: favoured compound form, always valid from pools
+  return bastionCompound(BASTION_PREFIXES[0], BASTION_SUFFIXES[0])
+}
+
+export function generateBastionNames(count: number): string[] {
+  const results = new Set<string>()
+  const maxAttempts = Math.max(count * 200, 5000)
+  let attempts = 0
+  while (results.size < count && attempts < maxAttempts) {
+    attempts++
+    const candidate = tryBuildBastionName()
+    if (isValidBastionName(candidate) && !results.has(candidate)) {
+      results.add(candidate)
+    }
+  }
+  return Array.from(results)
+}

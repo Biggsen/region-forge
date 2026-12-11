@@ -15,9 +15,35 @@ export const STRUCTURE_TYPES = {
   OCEAN_RUIN: 'ocean_ruin',
   OCEAN_MONUMENT: 'ocean_monument',
   RUINED_PORTAL: 'ruined_portal',
+  NETHER_FORTRESS: 'nether_fortress',
+  BASTION: 'bastion',
+  NETHER_RUINED_PORTAL: 'nether_ruined_portal',
 } as const
 
 export type StructureType = typeof STRUCTURE_TYPES[keyof typeof STRUCTURE_TYPES]
+
+export type StructureDimension = 'overworld' | 'nether' | 'end'
+
+const NETHER_STRUCTURE_TYPE_SET: ReadonlySet<StructureType> = new Set([
+  STRUCTURE_TYPES.NETHER_FORTRESS,
+  STRUCTURE_TYPES.BASTION,
+  STRUCTURE_TYPES.NETHER_RUINED_PORTAL,
+])
+
+/** Structure families that belong to a project dimension. Nether families stay on nether projects. */
+export function structureTypesForDimension(dimension: StructureDimension): StructureType[] {
+  const all = Object.values(STRUCTURE_TYPES) as StructureType[]
+  if (dimension === 'nether') return all.filter(type => NETHER_STRUCTURE_TYPE_SET.has(type))
+  return all.filter(type => !NETHER_STRUCTURE_TYPE_SET.has(type))
+}
+
+export function structureTypeAllowedInDimension(
+  structureType: StructureType | undefined,
+  dimension: StructureDimension
+): boolean {
+  if (!structureType) return dimension !== 'nether'
+  return structureTypesForDimension(dimension).includes(structureType)
+}
 
 /** Item, structure and clues bound to one placed AMP. Either id may stand alone; the record is omitted when both ids are absent. */
 export type AmpActivation = {
