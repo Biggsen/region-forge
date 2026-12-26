@@ -23,6 +23,9 @@ const STRUCTURE_TYPE_LABELS: Record<StructureType, string> = {
   [STRUCTURE_TYPES.OCEAN_RUIN]: 'Ocean Ruin',
   [STRUCTURE_TYPES.OCEAN_MONUMENT]: 'Ocean Monument',
   [STRUCTURE_TYPES.RUINED_PORTAL]: 'Ruined Portal',
+  [STRUCTURE_TYPES.NETHER_FORTRESS]: 'Nether Fortress',
+  [STRUCTURE_TYPES.BASTION]: 'Bastion Remnant',
+  [STRUCTURE_TYPES.NETHER_RUINED_PORTAL]: 'Nether Ruined Portal',
 }
 
 export type ActivationAssignment = {
@@ -423,6 +426,7 @@ export function listNamedStructures(regions: Region[]): NamedStructure[] {
     for (const sub of region.subregions ?? []) {
       const named = namedStructure(sub, region.name)
       if (!named || seen.has(named.id)) continue
+      if (sub.structureType === STRUCTURE_TYPES.NETHER_FORTRESS || sub.structureType === STRUCTURE_TYPES.BASTION || sub.structureType === STRUCTURE_TYPES.NETHER_RUINED_PORTAL) continue
       seen.add(named.id)
       structures.push(named)
     }

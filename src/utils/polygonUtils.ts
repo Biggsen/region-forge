@@ -1,5 +1,6 @@
 import { Region, ChallengeLevel } from '../types'
 import { generateSubregionYAML, nameToRegionId } from './villageUtils'
+import { structureTypeAllowedInDimension } from '../types'
 
 // Map challenge levels to their color codes and descriptions (WorldGuard greeting sublines)
 function getChallengeLevelColor(challengeLevel: ChallengeLevel, isWater?: boolean): string {
@@ -309,7 +310,11 @@ ${points}`
   // Add subregions when includeVillages (villages) or includeStructures (structures) is true (structures without required data e.g. jungle temple without y are skipped)
   if ((includeVillages || includeStructures) && region.subregions && region.subregions.length > 0) {
     const subregionBlocks = region.subregions
-      .filter(sub => (sub.type === 'village' && includeVillages) || (sub.type === 'structure' && includeStructures))
+      .filter(sub => (sub.type === 'village' && includeVillages) || (
+        sub.type === 'structure' &&
+        includeStructures &&
+        structureTypeAllowedInDimension(sub.structureType, dimension || 'overworld')
+      ))
       .map(subregion => generateSubregionYAML(subregion, region.name, dimension || 'overworld', useModernWorldHeight, useGreetingsAndFarewells, greetingSize))
       .filter((block): block is string => block !== null)
     if (subregionBlocks.length > 0) {

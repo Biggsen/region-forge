@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useAppContext } from '../context/AppContext'
+import { structureTypeAllowedInDimension } from '../types'
 import { useAdvancedFeatures } from '../hooks/useAdvancedFeatures'
 import { exportRegionsYAML, exportTestRegionsYAML, exportRegionsMetaYAML, buildRegionsYamlBody } from '../utils/exportUtils'
 import { loadExportSettings, saveExportSettings } from '../utils/persistenceUtils'
@@ -267,7 +268,7 @@ export function ExportPanel() {
   }
 
   const computedHasVillages = regions.regions.some(region => region.subregions?.some(s => s.type === 'village'))
-  const computedHasStructures = regions.regions.some(region => region.subregions?.some(s => s.type === 'structure'))
+  const computedHasStructures = regions.regions.some(region => region.subregions?.some(s => s.type === 'structure' && structureTypeAllowedInDimension(s.structureType, dimension)))
   const hasSpawn = !!spawn.spawnState.coordinates
 
   const canExportSpawnForMeta = dimension === 'overworld' && includeSpawnRegion && hasSpawn && !!spawn.spawnState.radius

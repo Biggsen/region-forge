@@ -655,6 +655,7 @@ export function MapCanvas({ onNavigateToRegions }: MapCanvasProps) {
               hiddenBiomeLabels={biomeLabelVisibility.hiddenBiomes}
               showBiomeLabels={showAdvanced}
               regionFillOpacity={regionFillOpacity.regionFillOpacity}
+              dimension={seedInfo.seedInfo.dimension}
             />
           )}
           <CustomMarkerOverlay

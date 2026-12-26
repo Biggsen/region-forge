@@ -1,5 +1,16 @@
 # Nether Dimension Completion Specification
 
+## Status Update (December 2026)
+
+**Nether structures are now supported!** As of December 2026, the nether dimension now supports three structure types:
+- **Nether Fortress** (`nether_fortress`)
+- **Bastion Remnant** (`bastion`)
+- **Nether Ruined Portal** (`nether_ruined_portal`)
+
+These structures can be imported via CSV, have estimated cuboid boundaries, and export correctly in both `regions.yml` and `nether-regions-meta.yml`. See the structure implementation for details on cuboid dimensions and name generators.
+
+---
+
 ## Overview
 This specification outlines the completion of Nether dimension support. Nether functionality is partially implemented (name generation, YAML generation) but is currently disabled in the UI. This spec enables Nether in the user interface and ensures all features work correctly.
 
@@ -249,6 +260,7 @@ Nether world size is independent of overworld size. The user selects the nether 
 4. **Villages**: Villages don't exist in nether. The Villages section in Advanced Tools and the Villages (and Orphaned Villages) options in the Display dropup are hidden for nether. Villages are never exported for nether. The `nether_village` recipeId does not exist and must be removed from code.
 5. **Nether Size**: Nether world size is independent of overworld size. Users select the size they need (2k-16k), and portal restrictions are handled in-game.
 6. **Hearts**: (Not nether-specific.) Hearts are only exported (regions YAML and regions-meta) when a region has a **set** heart (`centerPoint != null`). Regions without a set heart do not get a `heart_of_*` entry.
+7. **Structures** (Updated December 2026): ~~Nether structures were not supported~~ → **Now supported!** Three nether structure types are available: Nether Fortress, Bastion Remnant, and Nether Ruined Portal (separate from overworld ruined portals). Cuboid boundaries are estimated and can be refined later.
 
 ## Success Criteria
 
