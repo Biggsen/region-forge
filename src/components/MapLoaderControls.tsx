@@ -11,13 +11,15 @@ import { WorldNameHeading } from './WorldNameHeading'
 import { SeedInfoHeading } from './SeedInfoHeading'
 import { WorldSizeHeading } from './WorldSizeHeading'
 import { ArrowLeft } from 'lucide-react'
+import { DIMENSION_LOCK_MESSAGE, isDimensionSwitchLocked } from '../utils/dimensionUtils'
 
 interface MapLoaderControlsProps {
   onShowImportConfirmation: (callback: (deleteRegions: boolean) => void) => void
 }
 
 export function MapLoaderControls({ onShowImportConfirmation }: MapLoaderControlsProps) {
-  const { mapState, regions, seedInfo, worldName, toast } = useAppContext()
+  const { mapState, regions, seedInfo, worldName, toast, spawn } = useAppContext()
+  const dimensionLocked = isDimensionSwitchLocked(regions.regions, spawn.spawnState.coordinates)
   const [imageUrl, setImageUrl] = useState('')
   const [terrainUrl, setTerrainUrl] = useState('')
   const [biomeUrl, setBiomeUrl] = useState('')
@@ -58,6 +60,12 @@ export function MapLoaderControls({ onShowImportConfirmation }: MapLoaderControl
       setImportDimension(seedInfo.seedInfo.dimension || 'overworld')
     }
   }, [showLoadSection, worldName.worldName, seedInfo.seedInfo.seed, seedInfo.seedInfo.dimension])
+
+  useEffect(() => {
+    if (dimensionLocked) {
+      setImportDimension(seedInfo.seedInfo.dimension || 'overworld')
+    }
+  }, [dimensionLocked, seedInfo.seedInfo.dimension])
 
   // Load saved image details on mount and when map image changes
   // Skip loading if we're actively updating details to prevent race condition
@@ -437,7 +445,13 @@ export function MapLoaderControls({ onShowImportConfirmation }: MapLoaderControl
     }
 
     worldName.updateWorldName(importWorldName.trim() || 'world')
-    seedInfo.updateSeedInfo({ seed: importSeed.trim() || undefined, dimension: importDimension || undefined })
+    const lockedAtImport = isDimensionSwitchLocked(regions.regions, spawn.spawnState.coordinates)
+    seedInfo.updateSeedInfo({
+      seed: importSeed.trim() || undefined,
+      dimension: lockedAtImport
+        ? (seedInfo.seedInfo.dimension || 'overworld')
+        : (importDimension || undefined)
+    })
 
     if (hasDualPreview && previewTerrainUrl && previewBiomeUrl) {
       await loadDualImagesToCanvas(previewTerrainUrl, previewBiomeUrl)
@@ -501,16 +515,25 @@ export function MapLoaderControls({ onShowImportConfirmation }: MapLoaderControl
 
         <div className="mb-3">
           <label className="block text-sm font-medium text-gray-300 mb-1">Dimension:</label>
-          <select
-            value={importDimension}
-            onChange={(e) => setImportDimension(e.target.value as 'overworld' | 'nether' | 'end')}
-            className="w-full px-3 py-2 bg-input-bg border border-input-border rounded-md focus:outline-none focus:border-lapis-lighter text-sm text-input-text placeholder:text-gray-500 disabled:bg-gray-700 disabled:text-gray-500 disabled:cursor-not-allowed disabled:opacity-50"
-            disabled={isLoading}
-          >
-            <option value="overworld">Overworld</option>
-            <option value="nether">Nether</option>
-            <option value="end">End</option>
-          </select>
+          <div title={dimensionLocked ? DIMENSION_LOCK_MESSAGE : undefined}>
+            <select
+              value={dimensionLocked ? (seedInfo.seedInfo.dimension || 'overworld') : importDimension}
+              onChange={(e) => {
+                if (dimensionLocked) return
+                setImportDimension(e.target.value as 'overworld' | 'nether' | 'end')
+              }}
+              className="w-full px-3 py-2 bg-input-bg border border-input-border rounded-md focus:outline-none focus:border-lapis-lighter text-sm text-input-text placeholder:text-gray-500 disabled:bg-gray-700 disabled:text-gray-500 disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={isLoading || dimensionLocked}
+              aria-label={dimensionLocked ? DIMENSION_LOCK_MESSAGE : 'Dimension'}
+            >
+              <option value="overworld">Overworld</option>
+              <option value="nether">Nether</option>
+              <option value="end">End</option>
+            </select>
+          </div>
+          {dimensionLocked && (
+            <p className="mt-1 text-xs text-gray-400">{DIMENSION_LOCK_MESSAGE}</p>
+          )}
         </div>
       </div>
 

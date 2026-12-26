@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { getValidDimension } from './dimensionUtils'
+import { getValidDimension, isDimensionSwitchLocked } from './dimensionUtils'
 
 describe('getValidDimension', () => {
   it('returns overworld for valid "overworld"', () => {
@@ -22,5 +22,24 @@ describe('getValidDimension', () => {
     expect(getValidDimension('')).toBe('overworld')
     expect(getValidDimension('foo')).toBe('overworld')
     expect(getValidDimension('the_end')).toBe('overworld')
+  })
+})
+
+describe('isDimensionSwitchLocked', () => {
+  it('allows switching on an empty project', () => {
+    expect(isDimensionSwitchLocked([], null)).toBe(false)
+  })
+
+  it('locks when any region exists, including disabled regions', () => {
+    expect(isDimensionSwitchLocked([{ id: 'r1' }], null)).toBe(true)
+    expect(isDimensionSwitchLocked([{ id: 'r1', disabled: true }], null)).toBe(true)
+  })
+
+  it('locks when a spawn location exists without regions', () => {
+    expect(isDimensionSwitchLocked([], { x: 0, z: 0, y: 64 })).toBe(true)
+  })
+
+  it('unlocks when all regions and spawn are gone', () => {
+    expect(isDimensionSwitchLocked([], null)).toBe(false)
   })
 })

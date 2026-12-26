@@ -1,14 +1,16 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { useAppContext } from '../context/AppContext'
 import { Pencil } from 'lucide-react'
+import { DIMENSION_LOCK_MESSAGE, isDimensionSwitchLocked } from '../utils/dimensionUtils'
 
 export function SeedInfoHeading() {
-  const { seedInfo } = useAppContext()
+  const { seedInfo, regions, spawn } = useAppContext()
   const [editingSeed, setEditingSeed] = useState(false)
   const [editingDimension, setEditingDimension] = useState(false)
   const [seedValue, setSeedValue] = useState(seedInfo.seedInfo.seed || '')
   const seedInputRef = useRef<HTMLInputElement>(null)
   const dimensionSelectRef = useRef<HTMLSelectElement>(null)
+  const dimensionLocked = isDimensionSwitchLocked(regions.regions, spawn.spawnState.coordinates)
 
   useEffect(() => {
     setSeedValue(seedInfo.seedInfo.seed || '')
@@ -26,6 +28,12 @@ export function SeedInfoHeading() {
       dimensionSelectRef.current.focus()
     }
   }, [editingDimension])
+
+  useEffect(() => {
+    if (dimensionLocked) {
+      setEditingDimension(false)
+    }
+  }, [dimensionLocked])
 
   const handleSeedClick = () => {
     setEditingSeed(true)
@@ -47,10 +55,15 @@ export function SeedInfoHeading() {
   }
 
   const handleDimensionClick = () => {
+    if (dimensionLocked) return
     setEditingDimension(true)
   }
 
   const handleDimensionChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    if (dimensionLocked) {
+      setEditingDimension(false)
+      return
+    }
     const value = e.target.value as 'overworld' | 'nether' | 'end'
     seedInfo.updateSeedInfo({ dimension: value })
     setEditingDimension(false)
@@ -102,7 +115,7 @@ export function SeedInfoHeading() {
       <div>
         <div className="text-sm text-gray-300 px-2 py-1 rounded flex items-center gap-2">
           <span className="font-medium w-28">Dimension:</span>
-          {editingDimension ? (
+          {editingDimension && !dimensionLocked ? (
             <select
               ref={dimensionSelectRef}
               value={seedInfo.seedInfo.dimension || 'overworld'}
@@ -118,10 +131,23 @@ export function SeedInfoHeading() {
           ) : (
             <>
               <span>{displayDimension}</span>
-              <Pencil 
-                className="w-3 h-3 text-gray-400 hover:text-lapis-lazuli/80 transition-colors cursor-pointer" 
-                onClick={handleDimensionClick}
-              />
+              {dimensionLocked ? (
+                <span
+                  title={DIMENSION_LOCK_MESSAGE}
+                  className="inline-flex"
+                  aria-label={DIMENSION_LOCK_MESSAGE}
+                >
+                  <Pencil
+                    className="w-3 h-3 text-gray-600 cursor-not-allowed"
+                    aria-hidden
+                  />
+                </span>
+              ) : (
+                <Pencil 
+                  className="w-3 h-3 text-gray-400 hover:text-lapis-lazuli/80 transition-colors cursor-pointer" 
+                  onClick={handleDimensionClick}
+                />
+              )}
             </>
           )}
         </div>
@@ -129,4 +155,3 @@ export function SeedInfoHeading() {
     </div>
   )
 }
-
