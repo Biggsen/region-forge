@@ -7,6 +7,7 @@ interface MapDisplayControlsProps {
     highlightAll: boolean
     showRegions: boolean
     showVillages: boolean
+    showStructures: boolean
     showHearts: boolean
     showNerves: boolean
     showSouls: boolean
@@ -20,6 +21,7 @@ interface MapDisplayControlsProps {
   toggleHighlightAll: () => void
   toggleShowRegions: () => void
   toggleShowVillages: () => void
+  toggleShowStructures: () => void
   toggleShowOrphanedVillages: () => void
   toggleShowHearts: () => void
   toggleShowNerves: () => void
@@ -37,6 +39,7 @@ export function MapDisplayControls({
   toggleHighlightAll,
   toggleShowRegions,
   toggleShowVillages,
+  toggleShowStructures,
   toggleShowOrphanedVillages,
   toggleShowHearts,
   toggleShowNerves,
@@ -122,6 +125,16 @@ export function MapDisplayControls({
               title="Show/hide villages on map"
             >
               Villages
+            </ToggleButton>
+          )}
+
+          {showAdvanced && (
+            <ToggleButton
+              isActive={highlightMode.showStructures}
+              onClick={toggleShowStructures}
+              title="Show/hide structures on map"
+            >
+              Structures
             </ToggleButton>
           )}
           

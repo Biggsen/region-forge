@@ -10,6 +10,7 @@ export const DEFAULT_HIGHLIGHT_MODE: HighlightMode = {
   highlightAll: false,
   showRegions: true,
   showVillages: true,
+  showStructures: true,
   showHearts: true,
   showNerves: true,
   showSouls: true,

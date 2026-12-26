@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { getJunglePyramidCuboid, getIglooCuboid, getTrailRuinsCuboid, getBuriedTreasureCuboid, generateSubregionYAML, nameToRegionId, parseVillageCSV, createStructureSubregion, buildManualStructureSubregion, ANCIENT_CITY_IMPORT_Y, OCEAN_MONUMENT_IMPORT_Y, buildRegionHeartsVillageFormatCSV, buildRegionNervesVillageFormatCSV, buildRegionSoulsVillageFormatCSV, REGION_HEART_CSV_STRUCTURE, REGION_NERVE_CSV_STRUCTURE, REGION_SOUL_CSV_STRUCTURE, parseRegionHeartImportRows, parseRegionNerveImportRows, parseRegionSoulImportRows, allocateUniqueDisplayName, collectTakenRegionSlugs, findDuplicateRegionIds, subregionRenameRejected } from './villageUtils'
+import { getJunglePyramidCuboid, getIglooCuboid, getTrailRuinsCuboid, getBuriedTreasureCuboid, getBastionRemnantCuboid, generateSubregionYAML, nameToRegionId, parseVillageCSV, createStructureSubregion, buildManualStructureSubregion, ANCIENT_CITY_IMPORT_Y, OCEAN_MONUMENT_IMPORT_Y, buildRegionHeartsVillageFormatCSV, buildRegionNervesVillageFormatCSV, buildRegionSoulsVillageFormatCSV, REGION_HEART_CSV_STRUCTURE, REGION_NERVE_CSV_STRUCTURE, REGION_SOUL_CSV_STRUCTURE, parseRegionHeartImportRows, parseRegionNerveImportRows, parseRegionSoulImportRows, allocateUniqueDisplayName, collectTakenRegionSlugs, findDuplicateRegionIds, subregionRenameRejected } from './villageUtils'
 import { STRUCTURE_TYPES } from '../types'
 
 describe('getIglooCuboid', () => {
@@ -40,6 +40,20 @@ describe('getTrailRuinsCuboid', () => {
       maxZ: -44,
       minY: 77,
       maxY: 85
+    })
+  })
+})
+
+describe('getBastionRemnantCuboid', () => {
+  it('uses locator center with ±80 XZ, y−20 … y+48', () => {
+    const r = getBastionRemnantCuboid(100, -50, 64)
+    expect(r).toEqual({
+      minX: 20,
+      maxX: 180,
+      minZ: -130,
+      maxZ: 30,
+      minY: 44,
+      maxY: 112
     })
   })
 })
@@ -810,6 +824,49 @@ describe('generateSubregionYAML', () => {
     expect(yaml).toContain('  elder_sanctum:')
     expect(yaml).toContain('min: {x: 69, y: 59, z: -81}')
     expect(yaml).toContain('max: {x: 130, y: 83, z: -20}')
+  })
+
+  it('returns bastion remnant cuboid YAML and clamps nether Y to 0–126', () => {
+    const subregion = {
+      id: 'br1',
+      name: 'Gilded Keep',
+      x: 100,
+      z: -50,
+      radius: 64,
+      type: 'structure' as const,
+      structureType: STRUCTURE_TYPES.BASTION_REMNANT,
+      y: 90
+    }
+    const yaml = generateSubregionYAML(subregion, 'MyRegion', 'nether')
+    expect(yaml).not.toBeNull()
+    expect(yaml).toContain('  gilded_keep:')
+    expect(yaml).toContain('min: {x: 20, y: 70, z: -130}')
+    expect(yaml).toContain('max: {x: 180, y: 126, z: 30}')
+  })
+
+  it('skips a structure whose type is not allowed for the export dimension', () => {
+    const overworldOnNether = generateSubregionYAML({
+      id: 'rp1',
+      name: 'Twilight Rift',
+      x: 100,
+      z: -50,
+      radius: 64,
+      type: 'structure',
+      structureType: STRUCTURE_TYPES.RUINED_PORTAL,
+      y: 70
+    }, 'MyRegion', 'nether')
+    expect(overworldOnNether).toBeNull()
+    const bastionOnOverworld = generateSubregionYAML({
+      id: 'br2',
+      name: 'Gilded Keep',
+      x: 100,
+      z: -50,
+      radius: 64,
+      type: 'structure',
+      structureType: STRUCTURE_TYPES.BASTION_REMNANT,
+      y: 64
+    }, 'MyRegion', 'overworld')
+    expect(bastionOnOverworld).toBeNull()
   })
 
   it('returns ruined portal cuboid YAML (locator center; x/z ±8, y−6..y+10)', () => {

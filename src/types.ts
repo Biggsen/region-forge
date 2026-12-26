@@ -15,6 +15,7 @@ export const STRUCTURE_TYPES = {
   OCEAN_RUIN: 'ocean_ruin',
   OCEAN_MONUMENT: 'ocean_monument',
   RUINED_PORTAL: 'ruined_portal',
+  BASTION_REMNANT: 'bastion_remnant',
 } as const
 
 export type StructureType = typeof STRUCTURE_TYPES[keyof typeof STRUCTURE_TYPES]
@@ -136,6 +137,7 @@ export type HighlightMode = {
   highlightAll: boolean
   showRegions: boolean
   showVillages: boolean
+  showStructures: boolean
   showHearts: boolean
   showNerves: boolean
   showSouls: boolean

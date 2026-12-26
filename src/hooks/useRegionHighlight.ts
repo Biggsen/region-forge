@@ -33,6 +33,10 @@ export function useRegionHighlight() {
     setHighlightMode(prev => ({ ...prev, showVillages: !prev.showVillages }))
   }, [])
 
+  const toggleShowStructures = useCallback(() => {
+    setHighlightMode(prev => ({ ...prev, showStructures: !prev.showStructures }))
+  }, [])
+
   const toggleShowHearts = useCallback(() => {
     setHighlightMode(prev => ({ ...prev, showHearts: !prev.showHearts }))
   }, [])
@@ -65,6 +69,7 @@ export function useRegionHighlight() {
     toggleHighlightAll,
     toggleShowRegions,
     toggleShowVillages,
+    toggleShowStructures,
     toggleShowHearts,
     toggleShowNerves,
     toggleShowSouls,

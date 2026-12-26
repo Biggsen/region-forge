@@ -680,6 +680,7 @@ export function MapCanvas({ onNavigateToRegions }: MapCanvasProps) {
             toggleHighlightAll={regions.toggleHighlightAll}
             toggleShowRegions={regions.toggleShowRegions}
             toggleShowVillages={regions.toggleShowVillages}
+            toggleShowStructures={regions.toggleShowStructures}
             toggleShowOrphanedVillages={customMarkers.toggleShowOrphanedVillages}
             toggleShowHearts={regions.toggleShowHearts}
             toggleShowNerves={regions.toggleShowNerves}

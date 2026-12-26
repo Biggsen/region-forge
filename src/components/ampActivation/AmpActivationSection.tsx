@@ -185,11 +185,22 @@ export function AmpActivationSection({ expanded, onToggleExpanded }: AmpActivati
 
   const catalogue = useMemo(() => getCatalogueItems(), [])
   const eligibleIds = useMemo(() => getEligibleActivationItemIds(), [])
-  const placed = useMemo(() => listPlacedAmps(regions.regions), [regions.regions])
+  const placed = useMemo(() => {
+    const all = listPlacedAmps(regions.regions)
+    return dimension === 'nether' ? all.filter(amp => amp.kind === 'heart') : all
+  }, [dimension, regions.regions])
   const structures = useMemo(
-    () => (dimension === 'overworld' ? listNamedStructures(regions.regions) : []),
+    () => (dimension === 'end' ? [] : listNamedStructures(regions.regions)),
     [dimension, regions.regions]
   )
+  const visibleTabs = useMemo(
+    () => (dimension === 'nether' ? TABS.filter(entry => entry.kind === 'heart') : TABS),
+    [dimension]
+  )
+
+  useEffect(() => {
+    if (dimension === 'nether' && tab !== 'heart') setTab('heart')
+  }, [dimension, tab])
   const structureById = useMemo(() => new Map(structures.map(structure => [structure.id, structure])), [structures])
   const rows = useMemo(
     () =>
@@ -390,14 +401,14 @@ export function AmpActivationSection({ expanded, onToggleExpanded }: AmpActivati
       {expanded && (
         <div className="ml-4 space-y-4">
           <p className="text-sm text-gray-300">
-            Assign an activation item and a structure to each placed heart, nerve and soul. Random items use prices from {AMP_ACTIVATION_MIN_PRICE} to {AMP_ACTIVATION_MAX_PRICE}. Random structures are {AMP_STRUCTURE_MIN_DISTANCE} to {AMP_STRUCTURE_MAX_DISTANCE} blocks away.
+            Assign an activation item and a structure to each placed {dimension === 'nether' ? 'heart' : 'heart, nerve and soul'}. Random items use prices from {AMP_ACTIVATION_MIN_PRICE} to {AMP_ACTIVATION_MAX_PRICE}. Random structures are {AMP_STRUCTURE_MIN_DISTANCE} to {AMP_STRUCTURE_MAX_DISTANCE} blocks away.
           </p>
           <Button
             variant="primary"
             className="w-full"
             onClick={handleCreateAll}
             disabled={placed.length === 0}
-            title={placed.length === 0 ? 'No hearts, nerves, or souls are placed' : undefined}
+            title={placed.length === 0 ? (dimension === 'nether' ? 'No hearts are placed' : 'No hearts, nerves, or souls are placed') : undefined}
           >
             {allAssigned ? 'Regenerate all activation items' : 'Create all activation items'}
           </Button>
@@ -406,7 +417,7 @@ export function AmpActivationSection({ expanded, onToggleExpanded }: AmpActivati
             className="w-full"
             onClick={handleGenerateStructures}
             disabled={placed.length === 0}
-            title={placed.length === 0 ? 'No hearts, nerves, or souls are placed' : undefined}
+            title={placed.length === 0 ? (dimension === 'nether' ? 'No hearts are placed' : 'No hearts, nerves, or souls are placed') : undefined}
           >
             {allStructuresAssigned ? 'Regenerate all structures' : 'Generate all structures'}
           </Button>
@@ -438,7 +449,7 @@ export function AmpActivationSection({ expanded, onToggleExpanded }: AmpActivati
           />
           <div className="flex items-center justify-between gap-3">
             <div className="flex rounded-md border border-gunmetal overflow-hidden">
-              {TABS.map(entry => (
+              {visibleTabs.map(entry => (
                 <button
                   key={entry.kind}
                   type="button"

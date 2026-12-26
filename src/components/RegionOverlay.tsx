@@ -43,6 +43,7 @@ const STRUCTURE_MARKER_STYLE: Record<StructureType, { fillSelected: string; fill
   [STRUCTURE_TYPES.OCEAN_RUIN]: { fillSelected: 'rgba(100, 160, 200, 1)', fillUnselected: 'rgba(100, 160, 200, 0.85)' },
   [STRUCTURE_TYPES.OCEAN_MONUMENT]: { fillSelected: 'rgba(32, 148, 136, 1)', fillUnselected: 'rgba(32, 148, 136, 0.85)' },
   [STRUCTURE_TYPES.RUINED_PORTAL]: { fillSelected: 'rgba(170, 90, 220, 1)', fillUnselected: 'rgba(170, 90, 220, 0.85)' },
+  [STRUCTURE_TYPES.BASTION_REMNANT]: { fillSelected: 'rgba(212, 168, 64, 1)', fillUnselected: 'rgba(212, 168, 64, 0.85)' },
 }
 
 /** Map fill for `region.isWater` (ocean / sea / lake). */
@@ -169,20 +170,23 @@ export function RegionOverlay({
     }
 
     // Phase 2: Villages, structure markers, center points, vertices, labels (always on top of borders)
-    if (highlightMode.showVillages) {
-      regions.forEach(region => {
-        if (region.subregions) {
-          region.subregions.forEach(subregion => {
-            const isStructure = subregion.type === 'structure' && subregion.structureType
-            const hidden = isStructure && highlightMode.visibleStructureTypes?.[subregion.structureType!] === false
-            if (!hidden) {
-              const isHighlighted = isStructure && highlightMode.highlightedStructureType === subregion.structureType
-              drawVillage(ctx, subregion, mapState, img, region.id === selectedRegionId, highlightMode.showNames, isHighlighted)
-            }
-          })
-        }
-      })
-    }
+    regions.forEach(region => {
+      if (region.subregions) {
+        region.subregions.forEach(subregion => {
+          const isStructure = subregion.type === 'structure' && subregion.structureType
+          if (isStructure) {
+            if (!highlightMode.showStructures) return
+            const hidden = highlightMode.visibleStructureTypes?.[subregion.structureType!] === false
+            if (hidden) return
+            const isHighlighted = highlightMode.highlightedStructureType === subregion.structureType
+            drawVillage(ctx, subregion, mapState, img, region.id === selectedRegionId, highlightMode.showNames, isHighlighted)
+            return
+          }
+          if (!highlightMode.showVillages) return
+          drawVillage(ctx, subregion, mapState, img, region.id === selectedRegionId, highlightMode.showNames, false)
+        })
+      }
+    })
 
     if (!isolatedMode) {
       regions.forEach(region => {

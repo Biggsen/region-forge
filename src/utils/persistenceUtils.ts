@@ -406,6 +406,11 @@ export function loadHighlightMode(defaultMode: HighlightMode): HighlightMode {
     return {
       ...defaultMode,
       ...parsed,
+      showStructures: typeof parsed.showStructures === 'boolean'
+        ? parsed.showStructures
+        : typeof parsed.showVillages === 'boolean'
+          ? parsed.showVillages
+          : defaultMode.showStructures,
       showHearts: typeof parsed.showHearts === 'boolean' ? parsed.showHearts : (legacyAnchors ?? defaultMode.showHearts),
       showNerves: typeof parsed.showNerves === 'boolean' ? parsed.showNerves : (legacyAnchors ?? defaultMode.showNerves),
       showSouls: typeof parsed.showSouls === 'boolean' ? parsed.showSouls : (legacyAnchors ?? defaultMode.showSouls),

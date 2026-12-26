@@ -4,6 +4,7 @@ import { importMapData } from '../utils/exportUtils'
 import { clearSavedData, loadStructureTableSort, saveStructureTableSort, loadAdvancedPanelSectionsState, saveAdvancedPanelSectionsState } from '../utils/persistenceUtils'
 import { scanBiomes, scanBiomesFullImage, getGroupedLandVsSea } from '../utils/biomeScanner'
 import { ChallengeLevel, Region, StructureType, STRUCTURE_TYPES } from '../types'
+import { isStructureTypeAllowed, structureTypesForDimension } from '../utils/structureCompatibility'
 import { RegionActions } from './RegionActions'
 import { SpawnButton } from './SpawnButton'
 import { Button } from './Button'
@@ -45,6 +46,7 @@ const STRUCTURE_DISPLAY: Record<StructureType, { countLabel: string; pluralLabel
   [STRUCTURE_TYPES.OCEAN_RUIN]: { countLabel: 'Ocean Ruin', pluralLabel: 'ocean ruins', buttonLabel: 'Import Ocean Ruins (CSV)' },
   [STRUCTURE_TYPES.OCEAN_MONUMENT]: { countLabel: 'Ocean Monument', pluralLabel: 'ocean monuments', buttonLabel: 'Import Ocean Monuments (CSV)' },
   [STRUCTURE_TYPES.RUINED_PORTAL]: { countLabel: 'Ruined Portal', pluralLabel: 'ruined portals', buttonLabel: 'Import Ruined Portals (CSV)' },
+  [STRUCTURE_TYPES.BASTION_REMNANT]: { countLabel: 'Bastion Remnant', pluralLabel: 'bastion remnants', buttonLabel: 'Import Bastion Remnants (CSV)' },
 }
 
 const DEFAULT_ADVANCED_PANEL_SECTIONS = {
@@ -67,7 +69,9 @@ const DEFAULT_ADVANCED_PANEL_SECTIONS = {
 }
 
 export function AdvancedPanel() {
-  const { regions, seedInfo, mapCanvas, toast, mapState, worldName, biomeLabelVisibility, customMarkers } = useAppContext()
+  const { regions, seedInfo, mapCanvas, toast, mapState, worldName, biomeLabelVisibility, customMarkers, dimension } = useAppContext()
+  const allowedStructureTypes = useMemo(() => structureTypesForDimension(dimension), [dimension])
+  const defaultStructureType = allowedStructureTypes[0] ?? STRUCTURE_TYPES.JUNGLE_TEMPLE
   const villageFileInputRef = useRef<HTMLInputElement>(null)
   const structureFileInputRef = useRef<HTMLInputElement>(null)
   const pendingStructureTypeRef = useRef<StructureType | null>(null)
@@ -76,7 +80,7 @@ export function AdvancedPanel() {
   const [importVillageCoordsOnly, setImportVillageCoordsOnly] = useState(false)
   const [isImportingStructures, setIsImportingStructures] = useState(false)
   const [selectedStructureTypeForImport, setSelectedStructureTypeForImport] = useState<StructureType>(
-    (Object.values(STRUCTURE_TYPES) as StructureType[])[0]
+    defaultStructureType
   )
   const [isImporting, setIsImporting] = useState(false)
   const [villageImportError, setVillageImportError] = useState<string | null>(null)
@@ -84,7 +88,7 @@ export function AdvancedPanel() {
   const [importError, setImportError] = useState<string | null>(null)
   const [manualStructureModalOpen, setManualStructureModalOpen] = useState(false)
   const [manualStructureForm, setManualStructureForm] = useState({
-    structureType: (Object.values(STRUCTURE_TYPES) as StructureType[])[0],
+    structureType: defaultStructureType,
     x: '',
     y: '',
     z: '',
@@ -125,6 +129,15 @@ export function AdvancedPanel() {
   useEffect(() => {
     saveStructureTableSort(structureTableSort)
   }, [structureTableSort])
+
+  useEffect(() => {
+    if (!allowedStructureTypes.includes(selectedStructureTypeForImport)) {
+      setSelectedStructureTypeForImport(defaultStructureType)
+    }
+    if (!allowedStructureTypes.includes(manualStructureForm.structureType)) {
+      setManualStructureForm(form => ({ ...form, structureType: defaultStructureType }))
+    }
+  }, [allowedStructureTypes, defaultStructureType, selectedStructureTypeForImport, manualStructureForm.structureType])
 
   useEffect(() => {
     saveAdvancedPanelSectionsState({
@@ -251,6 +264,11 @@ export function AdvancedPanel() {
     const structureType = pendingStructureTypeRef.current
     pendingStructureTypeRef.current = null
     if (!file || !structureType) return
+    if (!isStructureTypeAllowed(dimension, structureType)) {
+      setStructureImportError('That structure type is not available in this dimension')
+      if (structureFileInputRef.current) structureFileInputRef.current.value = ''
+      return
+    }
     setIsImportingStructures(true)
     setStructureImportError(null)
     try {
@@ -411,7 +429,7 @@ export function AdvancedPanel() {
 
   const openManualStructureModal = () => {
     setManualStructureForm({
-      structureType: (Object.values(STRUCTURE_TYPES) as StructureType[])[0],
+      structureType: defaultStructureType,
       x: '',
       y: '',
       z: '',
@@ -427,6 +445,10 @@ export function AdvancedPanel() {
     const z = parseInt(manualStructureForm.z, 10)
     if (Number.isNaN(x) || Number.isNaN(y) || Number.isNaN(z)) {
       toast.showToast('Enter valid X, Y, and Z', 'error')
+      return
+    }
+    if (!isStructureTypeAllowed(dimension, manualStructureForm.structureType)) {
+      toast.showToast('That structure type is not available in this dimension', 'error')
       return
     }
     const parent = findParentRegion({ x, z, details: '', type: '' }, regions.regions)
@@ -1045,7 +1067,6 @@ export function AdvancedPanel() {
         </div>
 
         {seedInfo.seedInfo.dimension !== 'nether' && (
-          <>
             <div>
               {/* Villages */}
               <button
@@ -1197,6 +1218,7 @@ export function AdvancedPanel() {
                 </div>
               )}
             </div>
+        )}
 
             <div>
               {/* Structures */}
@@ -1416,7 +1438,7 @@ export function AdvancedPanel() {
                       onChange={e => setSelectedStructureTypeForImport(e.target.value as StructureType)}
                       className="flex-1 rounded-md border border-gray-600 bg-gray-700 text-white px-3 py-2 text-sm focus:ring-2 focus:ring-lapis-lazuli focus:border-lapis-lazuli"
                     >
-                      {(Object.values(STRUCTURE_TYPES) as StructureType[]).map(type => (
+                      {allowedStructureTypes.map(type => (
                         <option key={type} value={type}>
                           {STRUCTURE_DISPLAY[type].countLabel}
                         </option>
@@ -1469,7 +1491,7 @@ export function AdvancedPanel() {
                         }
                         className="w-full rounded-md border border-gray-600 bg-gray-700 text-white px-3 py-2 focus:ring-2 focus:ring-lapis-lazuli focus:border-lapis-lazuli"
                       >
-                        {(Object.values(STRUCTURE_TYPES) as StructureType[]).map(type => (
+                        {allowedStructureTypes.map(type => (
                           <option key={type} value={type}>
                             {STRUCTURE_DISPLAY[type].countLabel}
                           </option>
@@ -1627,7 +1649,7 @@ export function AdvancedPanel() {
                 {(() => {
                   const structureSubregionsByType = (r: { subregions?: { type: string; structureType?: StructureType }[] }, type: StructureType) =>
                     (r.subregions || []).filter(s => s.type === 'structure' && s.structureType === type)
-                  const structureTypes = Object.values(STRUCTURE_TYPES) as StructureType[]
+                  const structureTypes = allowedStructureTypes
                   const rows = structureTypes.map(structureType => {
                     const subs = (region: typeof availableRegions[0]) => structureSubregionsByType(region, structureType)
                     const total = availableRegions.reduce((sum, r) => sum + subs(r).length, 0)
@@ -1711,7 +1733,7 @@ export function AdvancedPanel() {
                 })()}
                 <div className="space-y-1">
                   <h5 className="text-xs font-medium text-gray-400 uppercase tracking-wide">By structure type</h5>
-                  {[...(Object.values(STRUCTURE_TYPES) as StructureType[])]
+                  {[...allowedStructureTypes]
                     .sort((a, b) => STRUCTURE_DISPLAY[a].countLabel.localeCompare(STRUCTURE_DISPLAY[b].countLabel))
                     .map(structureType => {
                     const items = availableRegions
@@ -1790,8 +1812,6 @@ export function AdvancedPanel() {
               </div>
             )}
             </div>
-          </>
-        )}
 
         {/* Import regions */}
         <div>

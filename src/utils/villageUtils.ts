@@ -1,6 +1,7 @@
 import { Subregion, Region, StructureType, STRUCTURE_TYPES } from '../types'
 import { isPointInPolygon } from './polygonUtils'
-import { generateVillageNameByWorldType, generateJunglePyramidName, generateIglooName, generateDesertPyramidName, generateDesertWellName, generatePillagerOutpostName, generateAncientCityName, generateTrailRuinsName, generateBuriedTreasureName, generateWoodlandMansionName, generateSwampHutName, generateShipwreckName, generateOceanRuinName, generateOceanMonumentName, generateRuinedPortalName } from './nameGenerator'
+import { generateVillageNameByWorldType, generateJunglePyramidName, generateIglooName, generateDesertPyramidName, generateDesertWellName, generatePillagerOutpostName, generateAncientCityName, generateTrailRuinsName, generateBuriedTreasureName, generateWoodlandMansionName, generateSwampHutName, generateShipwreckName, generateOceanRuinName, generateOceanMonumentName, generateRuinedPortalName, generateBastionRemnantName } from './nameGenerator'
+import { isStructureTypeAllowed } from './structureCompatibility'
 
 /*
  * Structure CSV x/z/y are not one shared rule: each structure type maps columns differently (locator, a corner,
@@ -263,6 +264,34 @@ export function getRuinedPortalCuboid(x: number, z: number, y: number): { minX: 
   }
 }
 
+/** Horizontal half-span from the bastion locator (matches vanilla max_distance_from_center). */
+export const BASTION_REMNANT_EXPORT_HALF_SPAN_XZ = 80
+
+/** Blocks below the locator y. */
+export const BASTION_REMNANT_EXPORT_Y_BELOW = 20
+/** Blocks above the locator y. */
+export const BASTION_REMNANT_EXPORT_Y_ABOVE = 48
+
+/** Nether land build height used when clamping WorldGuard cuboids. */
+export const NETHER_WORLD_MIN_Y = 0
+export const NETHER_WORLD_MAX_Y = 126
+
+/**
+ * Bastion remnant regions.yml cuboid. CSV (x, y, z) is the locator.
+ * X/Z: ±{@link BASTION_REMNANT_EXPORT_HALF_SPAN_XZ}. Y: y−{@link BASTION_REMNANT_EXPORT_Y_BELOW} … y+{@link BASTION_REMNANT_EXPORT_Y_ABOVE}.
+ */
+export function getBastionRemnantCuboid(x: number, z: number, y: number): { minX: number; maxX: number; minZ: number; maxZ: number; minY: number; maxY: number } {
+  const dxz = BASTION_REMNANT_EXPORT_HALF_SPAN_XZ
+  return {
+    minX: x - dxz,
+    maxX: x + dxz,
+    minZ: z - dxz,
+    maxZ: z + dxz,
+    minY: y - BASTION_REMNANT_EXPORT_Y_BELOW,
+    maxY: y + BASTION_REMNANT_EXPORT_Y_ABOVE
+  }
+}
+
 const STRUCTURE_NAME_GENERATORS: Record<StructureType, () => string> = {
   [STRUCTURE_TYPES.JUNGLE_TEMPLE]: generateJunglePyramidName,
   [STRUCTURE_TYPES.IGLOO]: generateIglooName,
@@ -278,6 +307,7 @@ const STRUCTURE_NAME_GENERATORS: Record<StructureType, () => string> = {
   [STRUCTURE_TYPES.OCEAN_RUIN]: generateOceanRuinName,
   [STRUCTURE_TYPES.OCEAN_MONUMENT]: generateOceanMonumentName,
   [STRUCTURE_TYPES.RUINED_PORTAL]: generateRuinedPortalName,
+  [STRUCTURE_TYPES.BASTION_REMNANT]: generateBastionRemnantName,
 }
 
 export interface VillageData {
@@ -822,7 +852,7 @@ export function subregionRenameRejected(newName: string, takenSlugs: Set<string>
   return isRegionSlugTaken(newName.trim(), takenSlugs)
 }
 
-export function generateSubregionYAML(subregion: Subregion, parentRegionName: string, _dimension?: 'overworld' | 'nether' | 'end', useModernWorldHeight: boolean = true, useGreetingsAndFarewells: boolean = false, greetingSize: 'large' | 'small' | 'chat' = 'large'): string | null {
+export function generateSubregionYAML(subregion: Subregion, parentRegionName: string, dimension: 'overworld' | 'nether' | 'end' = 'overworld', useModernWorldHeight: boolean = true, useGreetingsAndFarewells: boolean = false, greetingSize: 'large' | 'small' | 'chat' = 'large'): string | null {
   const subregionName = yamlSubregionRegionId(subregion)
   const parentRegionNameForYAML = nameToRegionId(parentRegionName)
   
@@ -842,8 +872,13 @@ export function generateSubregionYAML(subregion: Subregion, parentRegionName: st
   const isOceanRuin = isStructure && subregion.structureType === STRUCTURE_TYPES.OCEAN_RUIN
   const isOceanMonument = isStructure && subregion.structureType === STRUCTURE_TYPES.OCEAN_MONUMENT
   const isRuinedPortal = isStructure && subregion.structureType === STRUCTURE_TYPES.RUINED_PORTAL
+  const isBastionRemnant = isStructure && subregion.structureType === STRUCTURE_TYPES.BASTION_REMNANT
 
   if (isStructure && subregion.y === undefined) {
+    return null
+  }
+
+  if (isStructure && !isStructureTypeAllowed(dimension, subregion.structureType)) {
     return null
   }
 
@@ -854,8 +889,8 @@ export function generateSubregionYAML(subregion: Subregion, parentRegionName: st
   let minY: number
   let maxY: number
 
-  const worldMinY = useModernWorldHeight ? -64 : 0
-  const worldMaxY = useModernWorldHeight ? 320 : 255
+  const worldMinY = dimension === 'nether' ? NETHER_WORLD_MIN_Y : (useModernWorldHeight ? -64 : 0)
+  const worldMaxY = dimension === 'nether' ? NETHER_WORLD_MAX_Y : (useModernWorldHeight ? 320 : 255)
 
   if (isJungleTemple && subregion.y !== undefined) {
     const cuboid = getJunglePyramidCuboid(subregion.x, subregion.z, subregion.y)
@@ -963,6 +998,14 @@ export function generateSubregionYAML(subregion: Subregion, parentRegionName: st
     maxY = Math.min(worldMaxY, cuboid.maxY)
   } else if (isRuinedPortal && subregion.y !== undefined) {
     const cuboid = getRuinedPortalCuboid(subregion.x, subregion.z, subregion.y)
+    minX = cuboid.minX
+    maxX = cuboid.maxX
+    minZ = cuboid.minZ
+    maxZ = cuboid.maxZ
+    minY = Math.max(worldMinY, cuboid.minY)
+    maxY = Math.min(worldMaxY, cuboid.maxY)
+  } else if (isBastionRemnant && subregion.y !== undefined) {
+    const cuboid = getBastionRemnantCuboid(subregion.x, subregion.z, subregion.y)
     minX = cuboid.minX
     maxX = cuboid.maxX
     minZ = cuboid.minZ
