@@ -639,6 +639,7 @@ export function MapCanvas({ onNavigateToRegions }: MapCanvasProps) {
               hoveredRegionId={regions.hoveredRegionId}
               editMode={editMode}
               highlightMode={highlightMode}
+              pingedSubregionId={regions.pingedSubregionId}
               regions={isolatedRegionId ? (regions.regions.filter(r => r.id === isolatedRegionId)) : regions.regions}
               isolatedMode={!!isolatedRegionId}
               spawnCoordinates={(seedInfo.seedInfo.dimension === 'nether' || seedInfo.seedInfo.dimension === 'end') ? null : spawnState.coordinates}
@@ -680,6 +681,7 @@ export function MapCanvas({ onNavigateToRegions }: MapCanvasProps) {
             toggleHighlightAll={regions.toggleHighlightAll}
             toggleShowRegions={regions.toggleShowRegions}
             toggleShowVillages={regions.toggleShowVillages}
+            toggleShowStructures={regions.toggleShowStructures}
             toggleShowOrphanedVillages={customMarkers.toggleShowOrphanedVillages}
             toggleShowHearts={regions.toggleShowHearts}
             toggleShowNerves={regions.toggleShowNerves}

@@ -19,6 +19,9 @@ import { pickRandomMinecraftData, MINECRAFT_CATEGORIES, getAllItems } from '../u
 import { pickRandomThemePairs, getAValues, getBValues } from '../utils/regionThemeUtils'
 import { copySubregionTpToClipboard } from '../utils/anchorClipboardUtils'
 import { findDuplicateRegionIds, findParentRegion } from '../utils/villageUtils'
+import { worldToPixel } from '../utils/coordinateUtils'
+import { getEffectiveMapImage } from '../utils/mapStateUtils'
+import { SIDEBAR_WIDTH } from '../utils/constants'
 import { RegionAnchorSection } from './regionAnchor/RegionAnchorSection'
 import { HEART_ANCHOR_CONFIG, NERVE_ANCHOR_CONFIG, SOUL_ANCHOR_CONFIG } from './regionAnchor/regionAnchorConfig'
 import { AmpActivationSection } from './ampActivation/AmpActivationSection'
@@ -45,6 +48,17 @@ const STRUCTURE_DISPLAY: Record<StructureType, { countLabel: string; pluralLabel
   [STRUCTURE_TYPES.OCEAN_RUIN]: { countLabel: 'Ocean Ruin', pluralLabel: 'ocean ruins', buttonLabel: 'Import Ocean Ruins (CSV)' },
   [STRUCTURE_TYPES.OCEAN_MONUMENT]: { countLabel: 'Ocean Monument', pluralLabel: 'ocean monuments', buttonLabel: 'Import Ocean Monuments (CSV)' },
   [STRUCTURE_TYPES.RUINED_PORTAL]: { countLabel: 'Ruined Portal', pluralLabel: 'ruined portals', buttonLabel: 'Import Ruined Portals (CSV)' },
+}
+
+const STRUCTURE_TYPES_ALPHABETICAL = [...(Object.values(STRUCTURE_TYPES) as StructureType[])]
+  .sort((a, b) => STRUCTURE_DISPLAY[a].countLabel.localeCompare(STRUCTURE_DISPLAY[b].countLabel))
+
+function getStructureDisplay(structureType: string | undefined) {
+  if (structureType && structureType in STRUCTURE_DISPLAY) {
+    return STRUCTURE_DISPLAY[structureType as StructureType]
+  }
+  const label = structureType?.replace(/_/g, ' ') || 'Structure'
+  return { countLabel: label, pluralLabel: label, buttonLabel: 'Import (CSV)' }
 }
 
 const DEFAULT_ADVANCED_PANEL_SECTIONS = {
@@ -262,7 +276,7 @@ export function AdvancedPanel() {
         return
       }
       customMarkers.addOrphanedVillageMarkers(results.orphanedVillages)
-      const display = STRUCTURE_DISPLAY[structureType]
+      const display = getStructureDisplay(structureType)
       setCsvImportResults({
         title: `${display.countLabel} CSV import`,
         added: results.added,
@@ -272,7 +286,7 @@ export function AdvancedPanel() {
         suffixed: results.suffixed.map(item => ({
           name: item.name,
           regionName: item.regionName,
-          typeLabel: STRUCTURE_DISPLAY[item.structureType].countLabel,
+          typeLabel: getStructureDisplay(item.structureType).countLabel,
         })),
       })
       if (structureFileInputRef.current) structureFileInputRef.current.value = ''
@@ -339,7 +353,7 @@ export function AdvancedPanel() {
             y: s.y,
             regionName: region.name,
             structureType: s.structureType,
-            typeLabel: STRUCTURE_DISPLAY[s.structureType].countLabel
+            typeLabel: getStructureDisplay(s.structureType).countLabel
           }))
       ),
     [availableRegions]
@@ -362,7 +376,7 @@ export function AdvancedPanel() {
   )
 
   const duplicateMemberKindLabel = (member: ReturnType<typeof findDuplicateRegionIds>[number]['members'][number]) => {
-    if (member.kind === 'structure' && member.structureType) return STRUCTURE_DISPLAY[member.structureType].countLabel
+    if (member.kind === 'structure' && member.structureType) return getStructureDisplay(member.structureType).countLabel
     if (member.kind === 'village') return 'Village'
     if (member.kind === 'heart') return 'Heart'
     if (member.kind === 'nerve') return 'Nerve'
@@ -447,6 +461,20 @@ export function AdvancedPanel() {
     }
     toast.showToast('Structure added', 'success')
     setManualStructureModalOpen(false)
+  }
+
+  const pingStructureOnMap = (item: SubregionListItem, structureType?: StructureType) => {
+    regions.pingStructure(item.subregionId, structureType)
+    const currentMapState = mapState.mapState
+    const img = getEffectiveMapImage(currentMapState)
+    if (!img) return
+    const pixel = worldToPixel(item.x, item.z, img.width, img.height, currentMapState.originOffset)
+    const canvasWidth = window.innerWidth - SIDEBAR_WIDTH
+    const canvasHeight = window.innerHeight - 64
+    mapState.setOffset(
+      canvasWidth / 2 - pixel.x * currentMapState.scale,
+      canvasHeight / 2 - pixel.y * currentMapState.scale
+    )
   }
 
   const selectedRegion = regions.selectedRegionId
@@ -1416,9 +1444,9 @@ export function AdvancedPanel() {
                       onChange={e => setSelectedStructureTypeForImport(e.target.value as StructureType)}
                       className="flex-1 rounded-md border border-gray-600 bg-gray-700 text-white px-3 py-2 text-sm focus:ring-2 focus:ring-lapis-lazuli focus:border-lapis-lazuli"
                     >
-                      {(Object.values(STRUCTURE_TYPES) as StructureType[]).map(type => (
+                      {STRUCTURE_TYPES_ALPHABETICAL.map(type => (
                         <option key={type} value={type}>
-                          {STRUCTURE_DISPLAY[type].countLabel}
+                          {getStructureDisplay(type).countLabel}
                         </option>
                       ))}
                     </select>
@@ -1469,9 +1497,9 @@ export function AdvancedPanel() {
                         }
                         className="w-full rounded-md border border-gray-600 bg-gray-700 text-white px-3 py-2 focus:ring-2 focus:ring-lapis-lazuli focus:border-lapis-lazuli"
                       >
-                        {(Object.values(STRUCTURE_TYPES) as StructureType[]).map(type => (
+                        {STRUCTURE_TYPES_ALPHABETICAL.map(type => (
                           <option key={type} value={type}>
-                            {STRUCTURE_DISPLAY[type].countLabel}
+                            {getStructureDisplay(type).countLabel}
                           </option>
                         ))}
                       </select>
@@ -1605,6 +1633,7 @@ export function AdvancedPanel() {
                                   copySubregionTpToClipboard(target)
                                   toast.showToast('Teleport command copied', 'success')
                                 }}
+                                onPing={target => pingStructureOnMap(target, item.structureType)}
                                 deleteLabel="Delete structure"
                                 onDelete={target => {
                                   setPendingSubregionDelete({
@@ -1632,11 +1661,12 @@ export function AdvancedPanel() {
                     const subs = (region: typeof availableRegions[0]) => structureSubregionsByType(region, structureType)
                     const total = availableRegions.reduce((sum, r) => sum + subs(r).length, 0)
                     const regionCount = availableRegions.filter(r => subs(r).length > 0).length
-                    const display = STRUCTURE_DISPLAY[structureType]
+                    const display = getStructureDisplay(structureType)
                     const visible = regions.highlightMode.visibleStructureTypes?.[structureType] !== false
                     const highlighted = regions.highlightMode.highlightedStructureType === structureType
                     return { structureType, total, regionCount, display, visible, highlighted }
                   })
+                  const allStructuresVisible = rows.every(row => row.visible)
                   const sortedRows = [...rows].sort((a, b) => {
                     const { column, dir } = structureTableSort
                     const mult = dir === 'asc' ? 1 : -1
@@ -1673,7 +1703,21 @@ export function AdvancedPanel() {
                             <SortHeader col="type" label="Structure type" />
                             <SortHeader col="count" label="Count" align="right" />
                             <SortHeader col="regions" label="Regions" align="right" />
-                            <th className="text-center text-gray-300 font-medium px-2 py-1.5 border border-gray-600 w-0" />
+                            <th className="text-center text-gray-300 font-medium px-2 py-1.5 border border-gray-600 w-0">
+                              <div className="flex items-center justify-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => regions.setAllStructureTypesVisible(!allStructuresVisible)}
+                                  title={allStructuresVisible ? 'Hide all structures on map' : 'Show all structures on map'}
+                                  className={`p-1 rounded ${allStructuresVisible ? 'bg-viridian/80 hover:bg-viridian text-white' : 'bg-gray-500 hover:bg-gray-600 text-gray-200'}`}
+                                >
+                                  {allStructuresVisible ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+                                </button>
+                                <span className="p-1 inline-flex" aria-hidden="true">
+                                  <span className="w-4 h-4" />
+                                </span>
+                              </div>
+                            </th>
                           </tr>
                         </thead>
                         <tbody>
@@ -1711,8 +1755,7 @@ export function AdvancedPanel() {
                 })()}
                 <div className="space-y-1">
                   <h5 className="text-xs font-medium text-gray-400 uppercase tracking-wide">By structure type</h5>
-                  {[...(Object.values(STRUCTURE_TYPES) as StructureType[])]
-                    .sort((a, b) => STRUCTURE_DISPLAY[a].countLabel.localeCompare(STRUCTURE_DISPLAY[b].countLabel))
+                  {STRUCTURE_TYPES_ALPHABETICAL
                     .map(structureType => {
                     const items = availableRegions
                       .flatMap(region =>
@@ -1722,7 +1765,7 @@ export function AdvancedPanel() {
                       )
                       .sort((a, b) => a.x - b.x || a.z - b.z || a.name.localeCompare(b.name))
                     if (items.length === 0) return null
-                    const display = STRUCTURE_DISPLAY[structureType]
+                    const display = getStructureDisplay(structureType)
                     const isExpanded = expandedStructureAccordion === structureType
                     return (
                       <div key={structureType} className="border border-gray-600 rounded-md overflow-hidden">
@@ -1756,6 +1799,7 @@ export function AdvancedPanel() {
                                     copySubregionTpToClipboard(target)
                                     toast.showToast('Teleport command copied', 'success')
                                   }}
+                                  onPing={target => pingStructureOnMap(target, structureType)}
                                   deleteLabel="Delete structure"
                                   onDelete={target => {
                                     setPendingSubregionDelete({

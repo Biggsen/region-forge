@@ -136,6 +136,7 @@ export type HighlightMode = {
   highlightAll: boolean
   showRegions: boolean
   showVillages: boolean
+  showStructures: boolean
   showHearts: boolean
   showNerves: boolean
   showSouls: boolean

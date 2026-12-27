@@ -92,6 +92,7 @@ interface RegionOverlayProps {
   hoveredRegionId: string | null
   editMode: EditMode
   highlightMode: HighlightMode
+  pingedSubregionId?: string | null
   regions?: Region[]
   spawnCoordinates?: WorldCoordinate | null
   isSpacePressed?: boolean
@@ -118,6 +119,7 @@ export function RegionOverlay({
   hoveredRegionId,
   editMode,
   highlightMode,
+  pingedSubregionId = null,
   regions = [],
   spawnCoordinates,
   isSpacePressed = false,
@@ -169,20 +171,23 @@ export function RegionOverlay({
     }
 
     // Phase 2: Villages, structure markers, center points, vertices, labels (always on top of borders)
-    if (highlightMode.showVillages) {
-      regions.forEach(region => {
-        if (region.subregions) {
-          region.subregions.forEach(subregion => {
-            const isStructure = subregion.type === 'structure' && subregion.structureType
-            const hidden = isStructure && highlightMode.visibleStructureTypes?.[subregion.structureType!] === false
-            if (!hidden) {
-              const isHighlighted = isStructure && highlightMode.highlightedStructureType === subregion.structureType
-              drawVillage(ctx, subregion, mapState, img, region.id === selectedRegionId, highlightMode.showNames, isHighlighted)
-            }
-          })
+    regions.forEach(region => {
+      if (!region.subregions) return
+      region.subregions.forEach(subregion => {
+        if (subregion.type === 'structure') {
+          const isPinged = pingedSubregionId === subregion.id
+          if (!highlightMode.showStructures && !isPinged) return
+          const hidden = Boolean(subregion.structureType) && highlightMode.visibleStructureTypes?.[subregion.structureType!] === false
+          if (hidden && !isPinged) return
+          const isHighlighted = Boolean(subregion.structureType) && highlightMode.highlightedStructureType === subregion.structureType
+          drawVillage(ctx, subregion, mapState, img, region.id === selectedRegionId, highlightMode.showNames, isHighlighted, isPinged)
+          return
+        }
+        if (subregion.type === 'village' && highlightMode.showVillages) {
+          drawVillage(ctx, subregion, mapState, img, region.id === selectedRegionId, highlightMode.showNames, false)
         }
       })
-    }
+    })
 
     if (!isolatedMode) {
       regions.forEach(region => {
@@ -295,7 +300,7 @@ export function RegionOverlay({
       drawWarpBrush(ctx, mouseCoordinates, mapState, img, warpRadius)
     }
 
-  }, [canvas, mapState, img, drawingRegion, selectedRegionId, hoveredRegionId, editMode, highlightMode, regions, spawnCoordinates, isWarping, warpRadius, mouseCoordinates, isMouseOverCanvas, isolatedMode, hiddenBiomeLabels, showBiomeLabels, regionFillOpacity])
+  }, [canvas, mapState, img, drawingRegion, selectedRegionId, hoveredRegionId, editMode, highlightMode, pingedSubregionId, regions, spawnCoordinates, isWarping, warpRadius, mouseCoordinates, isMouseOverCanvas, isolatedMode, hiddenBiomeLabels, showBiomeLabels, regionFillOpacity])
 
   const drawRegion = (
     ctx: CanvasRenderingContext2D, 
@@ -648,7 +653,8 @@ export function RegionOverlay({
     img: HTMLImageElement,
     isParentSelected: boolean = false,
     showNames: boolean = true,
-    isHighlighted: boolean = false
+    isHighlighted: boolean = false,
+    isPinged: boolean = false
   ) => {
     const pixelPos = worldToPixel(subregion.x, subregion.z, img.width, img.height, mapState.originOffset)
     const canvasPos = imageToCanvas(pixelPos.x, pixelPos.y, mapState.scale, mapState.offsetX, mapState.offsetY)
@@ -680,8 +686,21 @@ export function RegionOverlay({
       ctx.stroke()
     }
 
+    if (isPinged) {
+      ctx.strokeStyle = 'rgba(80, 220, 255, 0.95)'
+      ctx.lineWidth = 2.5
+      ctx.beginPath()
+      ctx.arc(canvasPos.x, canvasPos.y, markerRadius + 10, 0, 2 * Math.PI)
+      ctx.stroke()
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)'
+      ctx.lineWidth = 1.5
+      ctx.beginPath()
+      ctx.arc(canvasPos.x, canvasPos.y, markerRadius + 16, 0, 2 * Math.PI)
+      ctx.stroke()
+    }
+
     // Draw village name
-    if (showNames && isParentSelected) {
+    if ((showNames && isParentSelected) || isPinged) {
       ctx.font = '10px Arial'
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'

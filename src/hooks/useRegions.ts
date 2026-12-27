@@ -307,7 +307,7 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
     editModeApi.finishMoveRegion()
   }, [editMode.movingRegionId, editMode.originalRegionPoints, editModeApi])
 
-  const { highlightMode, setStructureTypeVisible, setHighlightedStructureType, toggleHighlightAll, toggleShowRegions, toggleShowVillages, toggleShowHearts, toggleShowNerves, toggleShowSouls, toggleShowChallengeLevels, toggleShowGrid, toggleShowNames } = highlight
+  const { highlightMode, pingedSubregionId, pingStructure, setStructureTypeVisible, setAllStructureTypesVisible, setHighlightedStructureType, toggleHighlightAll, toggleShowRegions, toggleShowVillages, toggleShowStructures, toggleShowHearts, toggleShowNerves, toggleShowSouls, toggleShowChallengeLevels, toggleShowGrid, toggleShowNames } = highlight
   const stopEditMode = editModeApi.stopEditMode
   const startDraggingPoint = editModeApi.startDraggingPoint
   const stopDraggingPoint = editModeApi.stopDraggingPoint
@@ -477,12 +477,13 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
         }
       })
 
+      setStructureTypeVisible(structureType, true)
       return results
     } catch (error) {
       console.error('Failed to import structures:', error)
       throw new Error(`Failed to parse structure CSV data for ${structureType}`)
     }
-  }, [regions])
+  }, [regions, setStructureTypeVisible])
 
   const importHeartsFromCSV = useCallback((csvContent: string) => {
     const rows = parseRegionHeartImportRows(csvContent)
@@ -1067,11 +1068,15 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
     moveRegionToPosition,
     finishMoveRegion,
     cancelMoveRegion,
+    pingedSubregionId,
+    pingStructure,
     setStructureTypeVisible,
+    setAllStructureTypesVisible,
     setHighlightedStructureType,
     toggleHighlightAll,
     toggleShowRegions,
     toggleShowVillages,
+    toggleShowStructures,
     toggleShowHearts,
     toggleShowNerves,
     toggleShowSouls,

@@ -1,5 +1,5 @@
 import React from 'react'
-import { ClipboardCopy, Trash2 } from 'lucide-react'
+import { ClipboardCopy, MapPin, Trash2 } from 'lucide-react'
 
 export type YEditState = { regionId: string; subregionId: string; value: string } | null
 export type XZEditState = YEditState
@@ -34,6 +34,7 @@ export type SubregionListRowProps = {
   onDelete: (item: SubregionListItem) => void
   deleteLabel: string
   onCopyTp: (item: SubregionListItem) => void
+  onPing?: (item: SubregionListItem) => void
   listItemRef?: React.Ref<HTMLLIElement>
   listItemClassName?: string
   eyebrow?: string
@@ -57,6 +58,7 @@ export function SubregionListRow({
   onDelete,
   deleteLabel,
   onCopyTp,
+  onPing,
   listItemRef,
   listItemClassName,
   eyebrow
@@ -111,6 +113,16 @@ export function SubregionListRow({
       )}
       <div className="flex items-start gap-x-2">
         <span className="text-white font-medium flex-1 min-w-0">{item.name}</span>
+        {onPing && (
+          <button
+            type="button"
+            onClick={() => onPing(item)}
+            className="text-gray-400 p-0.5 rounded transition-colors hover:bg-gray-600 hover:text-white shrink-0"
+            title="Ping structure on map"
+          >
+            <MapPin className="w-3.5 h-3.5" />
+          </button>
+        )}
         <button
           type="button"
           onClick={() => onCopyTp(item)}

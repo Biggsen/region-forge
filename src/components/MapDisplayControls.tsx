@@ -7,6 +7,7 @@ interface MapDisplayControlsProps {
     highlightAll: boolean
     showRegions: boolean
     showVillages: boolean
+    showStructures: boolean
     showHearts: boolean
     showNerves: boolean
     showSouls: boolean
@@ -20,6 +21,7 @@ interface MapDisplayControlsProps {
   toggleHighlightAll: () => void
   toggleShowRegions: () => void
   toggleShowVillages: () => void
+  toggleShowStructures: () => void
   toggleShowOrphanedVillages: () => void
   toggleShowHearts: () => void
   toggleShowNerves: () => void
@@ -37,6 +39,7 @@ export function MapDisplayControls({
   toggleHighlightAll,
   toggleShowRegions,
   toggleShowVillages,
+  toggleShowStructures,
   toggleShowOrphanedVillages,
   toggleShowHearts,
   toggleShowNerves,
@@ -90,7 +93,7 @@ export function MapDisplayControls({
   return (
     <div ref={containerRef}>
       {isExpanded && (
-        <div className="mb-2 bg-gray-900/90 backdrop-blur-sm border border-gunmetal rounded-lg px-1.5 py-1.5 space-y-1 w-[100px]">
+        <div className="mb-2 bg-gray-900/90 backdrop-blur-sm border border-gunmetal rounded-lg px-1.5 py-1.5 space-y-1 w-[110px]">
           <ToggleButton
             isActive={highlightMode.highlightAll}
             onClick={toggleHighlightAll}
@@ -110,7 +113,7 @@ export function MapDisplayControls({
           <ToggleButton
             isActive={highlightMode.showNames}
             onClick={toggleShowNames}
-            title="Show/hide region and village names on map"
+            title="Show/hide region, village, and structure names on map"
           >
             Names
           </ToggleButton>
@@ -132,6 +135,16 @@ export function MapDisplayControls({
               title="Show/hide orphaned village markers"
             >
               Orphaned ({orphanedVillageMarkers.length})
+            </ToggleButton>
+          )}
+
+          {showAdvanced && (
+            <ToggleButton
+              isActive={highlightMode.showStructures}
+              onClick={toggleShowStructures}
+              title="Show/hide structures on map"
+            >
+              Structures
             </ToggleButton>
           )}
           
@@ -187,7 +200,7 @@ export function MapDisplayControls({
       
       <button
         onClick={() => setIsExpanded(!isExpanded)}
-        className="flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-gray-300 hover:text-white transition-colors bg-gray-900/90 backdrop-blur-sm border border-gunmetal rounded-lg w-[100px]"
+        className="flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-gray-300 hover:text-white transition-colors bg-gray-900/90 backdrop-blur-sm border border-gunmetal rounded-lg w-[110px]"
       >
         {isExpanded ? <ChevronUp size={14} /> : <ChevronRight size={14} />}
         Display
