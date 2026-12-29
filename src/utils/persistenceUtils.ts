@@ -1,6 +1,7 @@
 import { MapState, Region, HighlightMode, StructureType, STRUCTURE_TYPES } from '../types'
 import { clearDanglingLocationClues, normalizeAmpActivation } from './ampActivationUtils'
 import { validateImageDimensions } from './imageValidation'
+import { sanitizeStructureBoundaryFields } from './structureBoundary'
 
 export interface ImageDetails {
   seed?: string
@@ -62,10 +63,11 @@ export function migrateRegionsForLegacyStructureIds(regions: Region[]): Region[]
     subregions: region.subregions?.map(sub => {
       if (sub.type !== 'structure') return sub
       const st = sub.structureType as string | undefined
-      if (st === LEGACY_JUNGLE_PYRAMID_STRUCTURE_TYPE) {
-        return { ...sub, structureType: STRUCTURE_TYPES.JUNGLE_TEMPLE }
-      }
-      return sub
+      const withType =
+        st === LEGACY_JUNGLE_PYRAMID_STRUCTURE_TYPE
+          ? { ...sub, structureType: STRUCTURE_TYPES.JUNGLE_TEMPLE }
+          : sub
+      return sanitizeStructureBoundaryFields(withType)
     }),
   }))
   return clearDanglingLocationClues(migrated)

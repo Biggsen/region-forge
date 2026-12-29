@@ -77,6 +77,12 @@ export type Subregion = {
   parentRegionId?: string
   /** True when a numeric suffix was added so the exported id stayed unique. */
   nameNeedsReview?: boolean
+  /** Optional polygonal X/Z boundary. Present with boundaryMinY and boundaryMaxY. */
+  boundaryPoints?: { x: number; z: number }[]
+  /** Inclusive WorldGuard min-y for a polygonal structure boundary. */
+  boundaryMinY?: number
+  /** Inclusive WorldGuard max-y for a polygonal structure boundary. */
+  boundaryMaxY?: number
 }
 
 export type WorldCoordinate = {

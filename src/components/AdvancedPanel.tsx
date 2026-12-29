@@ -33,6 +33,8 @@ import { RegionDescriptionModal } from './RegionDescriptionModal'
 import { DeleteSubregionModal } from './DeleteSubregionModal'
 import { BaseModal } from './BaseModal'
 import { CsvImportResultsModal } from './CsvImportResultsModal'
+import { StructureBoundaryEditorModal } from './StructureBoundaryEditorModal'
+import { isPolygonalStructure } from '../utils/structureBoundary'
 
 const STRUCTURE_DISPLAY: Record<StructureType, { countLabel: string; pluralLabel: string; buttonLabel: string }> = {
   [STRUCTURE_TYPES.JUNGLE_TEMPLE]: { countLabel: 'Jungle Temple', pluralLabel: 'jungle temples', buttonLabel: 'Import Jungle Temples (CSV)' },
@@ -215,7 +217,10 @@ export function AdvancedPanel() {
     singularLabel: string
     pluralLabel: string
     suffixed: { name: string; regionName: string; typeLabel: string }[]
+    rejected?: number
+    rejectedRows?: { line: number; reason: string; x?: number; z?: number }[]
   } | null>(null)
+  const [editingBoundary, setEditingBoundary] = useState<{ regionId: string; subregionId: string } | null>(null)
   const [reviewingSlugName, setReviewingSlugName] = useState<{ regionId: string; subregionId: string; value: string } | null>(null)
   const [reviewSlugNameError, setReviewSlugNameError] = useState<string | null>(null)
   const [duplicateIdCheckOn, setDuplicateIdCheckOn] = useState(false)
@@ -306,6 +311,8 @@ export function AdvancedPanel() {
           regionName: item.regionName,
           typeLabel: getStructureDisplay(item.structureType).countLabel,
         })),
+        rejected: results.rejected,
+        rejectedRows: results.rejectedRows,
       })
       if (structureFileInputRef.current) structureFileInputRef.current.value = ''
     } catch (error) {
@@ -371,7 +378,10 @@ export function AdvancedPanel() {
             y: s.y,
             regionName: region.name,
             structureType: s.structureType,
-            typeLabel: getStructureDisplay(s.structureType).countLabel
+            typeLabel: getStructureDisplay(s.structureType).countLabel,
+            isPolygon: isPolygonalStructure(s),
+            boundaryMinY: s.boundaryMinY,
+            boundaryMaxY: s.boundaryMaxY
           }))
       ),
     [availableRegions]
@@ -1656,6 +1666,7 @@ export function AdvancedPanel() {
                                   toast.showToast('Teleport command copied', 'success')
                                 }}
                                 onPing={target => pingStructureOnMap(target, item.structureType)}
+                                onEditBoundary={target => setEditingBoundary({ regionId: target.regionId, subregionId: target.subregionId })}
                                 deleteLabel="Delete structure"
                                 onDelete={target => {
                                   setPendingSubregionDelete({
@@ -1783,7 +1794,18 @@ export function AdvancedPanel() {
                       .flatMap(region =>
                         (region.subregions || [])
                           .filter((s): s is typeof s & { structureType: StructureType } => s.type === 'structure' && s.structureType === structureType)
-                          .map(s => ({ regionId: region.id, subregionId: s.id, name: s.name, x: s.x, z: s.z, y: s.y, regionName: region.name }))
+                          .map(s => ({
+                            regionId: region.id,
+                            subregionId: s.id,
+                            name: s.name,
+                            x: s.x,
+                            z: s.z,
+                            y: s.y,
+                            regionName: region.name,
+                            isPolygon: isPolygonalStructure(s),
+                            boundaryMinY: s.boundaryMinY,
+                            boundaryMaxY: s.boundaryMaxY
+                          }))
                       )
                       .sort((a, b) => a.x - b.x || a.z - b.z || a.name.localeCompare(b.name))
                     if (items.length === 0) return null
@@ -1822,6 +1844,7 @@ export function AdvancedPanel() {
                                     toast.showToast('Teleport command copied', 'success')
                                   }}
                                   onPing={target => pingStructureOnMap(target, structureType)}
+                                  onEditBoundary={target => setEditingBoundary({ regionId: target.regionId, subregionId: target.subregionId })}
                                   deleteLabel="Delete structure"
                                   onDelete={target => {
                                     setPendingSubregionDelete({
@@ -2307,6 +2330,36 @@ export function AdvancedPanel() {
         </div>
       </div>
 
+      {editingBoundary && (() => {
+        const region = regions.regions.find(r => r.id === editingBoundary.regionId)
+        const sub = region?.subregions?.find(s => s.id === editingBoundary.subregionId)
+        if (!region || !sub || !isPolygonalStructure(sub) || !sub.boundaryPoints || sub.boundaryMinY === undefined || sub.boundaryMaxY === undefined) {
+          return null
+        }
+        return (
+          <StructureBoundaryEditorModal
+            isOpen
+            name={sub.name}
+            mapState={mapState.mapState}
+            initial={{
+              x: sub.x,
+              y: sub.y,
+              z: sub.z,
+              boundaryPoints: sub.boundaryPoints,
+              boundaryMinY: sub.boundaryMinY,
+              boundaryMaxY: sub.boundaryMaxY
+            }}
+            onCancel={() => setEditingBoundary(null)}
+            onSave={value => {
+              const ok = regions.updateStructureBoundary(region.id, sub.id, value)
+              if (!ok) return 'Could not save the boundary'
+              setEditingBoundary(null)
+              return null
+            }}
+          />
+        )
+      })()}
+
       <CsvImportResultsModal
         isOpen={csvImportResults != null}
         onClose={() => setCsvImportResults(null)}
@@ -2316,6 +2369,8 @@ export function AdvancedPanel() {
         singularLabel={csvImportResults?.singularLabel ?? ''}
         pluralLabel={csvImportResults?.pluralLabel ?? ''}
         suffixed={csvImportResults?.suffixed ?? []}
+        rejected={csvImportResults?.rejected ?? 0}
+        rejectedRows={csvImportResults?.rejectedRows ?? []}
       />
 
       <ClearDataModal

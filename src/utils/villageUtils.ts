@@ -2,6 +2,7 @@ import { Subregion, Region, StructureType, STRUCTURE_TYPES } from '../types'
 import { isPointInPolygon } from './polygonUtils'
 import { generateVillageNameByWorldType, generateJunglePyramidName, generateIglooName, generateDesertPyramidName, generateDesertWellName, generatePillagerOutpostName, generateAncientCityName, generateTrailRuinsName, generateBuriedTreasureName, generateWoodlandMansionName, generateSwampHutName, generateShipwreckName, generateOceanRuinName, generateOceanMonumentName, generateRuinedPortalName, generateBastionRemnantName } from './nameGenerator'
 import { isStructureTypeAllowed } from './structureCompatibility'
+import { isPolygonalStructure } from './structureBoundary'
 
 /*
  * Structure CSV x/z/y are not one shared rule: each structure type maps columns differently (locator, a corner,
@@ -317,6 +318,9 @@ export interface VillageData {
   y?: number
   details: string
   type: string
+  boundaryPoints?: { x: number; z: number }[]
+  boundaryMinY?: number
+  boundaryMaxY?: number
 }
 
 function csvRowHasYColumn(headerLine: string): boolean {
@@ -624,7 +628,14 @@ export function createStructureSubregion(
     structureType,
     details: row.details,
     parentRegionId,
-    ...(allocated.suffixed ? { nameNeedsReview: true } : {})
+    ...(allocated.suffixed ? { nameNeedsReview: true } : {}),
+    ...(row.boundaryPoints && row.boundaryMinY !== undefined && row.boundaryMaxY !== undefined
+      ? {
+          boundaryPoints: row.boundaryPoints,
+          boundaryMinY: row.boundaryMinY,
+          boundaryMaxY: row.boundaryMaxY
+        }
+      : {})
   }
 }
 
@@ -874,11 +885,13 @@ export function generateSubregionYAML(subregion: Subregion, parentRegionName: st
   const isRuinedPortal = isStructure && subregion.structureType === STRUCTURE_TYPES.RUINED_PORTAL
   const isBastionRemnant = isStructure && subregion.structureType === STRUCTURE_TYPES.BASTION_REMNANT
 
-  if (isStructure && subregion.y === undefined) {
+  if (isStructure && !isStructureTypeAllowed(dimension, subregion.structureType)) {
     return null
   }
 
-  if (isStructure && !isStructureTypeAllowed(dimension, subregion.structureType)) {
+  const polygonal = isStructure && isPolygonalStructure(subregion)
+
+  if (isStructure && !polygonal && subregion.y === undefined) {
     return null
   }
 
@@ -1067,6 +1080,23 @@ export function generateSubregionYAML(subregion: Subregion, parentRegionName: st
     }
   } else {
     flags = `{passthrough: allow}`
+  }
+
+  if (polygonal && subregion.boundaryPoints && subregion.boundaryMinY !== undefined && subregion.boundaryMaxY !== undefined) {
+    const polyMinY = Math.max(worldMinY, subregion.boundaryMinY)
+    const polyMaxY = Math.min(worldMaxY, subregion.boundaryMaxY)
+    const points = subregion.boundaryPoints
+      .map(point => `      - {x: ${Math.round(point.x)}, z: ${Math.round(point.z)}}`)
+      .join('\n')
+    return `  ${subregionName}:
+    type: poly2d
+    priority: 10
+    parent: ${parentRegionNameForYAML}
+    ${useGreetingsAndFarewells ? `flags:\n${flags}` : `flags: ${flags}`}
+    min-y: ${polyMinY}
+    max-y: ${polyMaxY}
+    points:
+${points}`
   }
 
   return `  ${subregionName}:

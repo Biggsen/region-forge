@@ -1,0 +1,67 @@
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { parseStructureCSV } from './structureCsv'
+
+const fixturePath = resolve(dirname(fileURLToPath(import.meta.url)), '../test/fixtures/bastion_remnants.csv')
+
+describe('parseStructureCSV', () => {
+  it('parses the legacy cuboid header without a y column', () => {
+    const result = parseStructureCSV(`seed;structure;x;z;details
+1;bastion_remnant;100;200;bridge
+`)
+    expect(result.rejected).toHaveLength(0)
+    expect(result.rows).toHaveLength(1)
+    expect(result.rows[0]).toMatchObject({ x: 100, z: 200, details: 'bridge', type: 'bastion_remnant' })
+    expect(result.rows[0].y).toBeUndefined()
+    expect(result.rows[0].boundaryPoints).toBeUndefined()
+  })
+
+  it('parses the cuboid header with y', () => {
+    const result = parseStructureCSV(`seed;structure;x;y;z;details
+1;bastion_remnant;-704;64;-608;bridge
+`)
+    expect(result.rows[0]).toMatchObject({ x: -704, y: 64, z: -608, details: 'bridge' })
+  })
+
+  it('parses polygonal rows and empty locator y', () => {
+    const result = parseStructureCSV(`seed;structure;x;y;z;details;minY;maxY;vertices
+1;bastion_remnant;0;;-976;hoglin_stable;29;77;-2,-1007|49,-1007|49,-956|-2,-956
+`)
+    expect(result.rejected).toHaveLength(0)
+    expect(result.rows[0].y).toBeUndefined()
+    expect(result.rows[0].boundaryMinY).toBe(29)
+    expect(result.rows[0].boundaryMaxY).toBe(77)
+    expect(result.rows[0].boundaryPoints).toHaveLength(4)
+  })
+
+  it('allows mixed cuboid and polygonal rows', () => {
+    const result = parseStructureCSV(`seed;structure;x;y;z;details;minY;maxY;vertices
+1;bastion_remnant;-704;64;-608;bridge;;;
+1;bastion_remnant;0;;-976;hoglin_stable;29;77;-2,-1007|49,-1007|49,-956|-2,-956
+`)
+    expect(result.rows).toHaveLength(2)
+    expect(result.rows[0].boundaryPoints).toBeUndefined()
+    expect(result.rows[1].boundaryPoints).toHaveLength(4)
+  })
+
+  it('rejects partial or invalid polygon rows without cuboid fallback', () => {
+    const result = parseStructureCSV(`seed;structure;x;y;z;details;minY;maxY;vertices
+1;bastion_remnant;0;;-976;hoglin_stable;29;;-2,-1007|49,-1007|49,-956|-2,-956
+1;bastion_remnant;1;;1;bad;10;20;0,0|1,0|2,0
+1;bastion_remnant;2;;2;bowtie;10;20;0,0|2,2|0,2|2,0
+`)
+    expect(result.rows).toHaveLength(0)
+    expect(result.rejected).toHaveLength(3)
+  })
+
+  it('parses the Bastion fixture as polygonal rows', () => {
+    const csv = readFileSync(fixturePath, 'utf8')
+    const result = parseStructureCSV(csv)
+    expect(result.rejected).toHaveLength(0)
+    expect(result.rows).toHaveLength(3)
+    expect(result.rows.every(row => row.boundaryPoints && row.boundaryPoints.length >= 3)).toBe(true)
+    expect(result.rows[0]).toMatchObject({ x: -704, z: -608, details: 'bridge', boundaryMinY: 29, boundaryMaxY: 97 })
+    expect(result.rows[0].y).toBeUndefined()
+  })
+})

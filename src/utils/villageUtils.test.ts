@@ -826,6 +826,32 @@ describe('generateSubregionYAML', () => {
     expect(yaml).toContain('max: {x: 130, y: 83, z: -20}')
   })
 
+  it('returns poly2d YAML for a polygonal bastion without locator y', () => {
+    const yaml = generateSubregionYAML({
+      id: 'br-poly',
+      name: 'Gilded Keep',
+      x: 0,
+      z: -976,
+      radius: 64,
+      type: 'structure',
+      structureType: STRUCTURE_TYPES.BASTION_REMNANT,
+      boundaryPoints: [
+        { x: -2, z: -1007 },
+        { x: 49, z: -1007 },
+        { x: 49, z: -956 },
+        { x: -2, z: -956 }
+      ],
+      boundaryMinY: 29,
+      boundaryMaxY: 97
+    }, 'MyRegion', 'nether')
+    expect(yaml).not.toBeNull()
+    expect(yaml).toContain('type: poly2d')
+    expect(yaml).toContain('min-y: 29')
+    expect(yaml).toContain('max-y: 97')
+    expect(yaml).toContain('- {x: -2, z: -1007}')
+    expect(yaml).not.toContain('type: cuboid')
+  })
+
   it('returns bastion remnant cuboid YAML and clamps nether Y to 0–126', () => {
     const subregion = {
       id: 'br1',

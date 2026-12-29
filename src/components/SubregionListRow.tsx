@@ -1,5 +1,5 @@
 import React from 'react'
-import { ClipboardCopy, MapPin, Trash2 } from 'lucide-react'
+import { ClipboardCopy, MapPin, Pencil, Trash2 } from 'lucide-react'
 
 export type YEditState = { regionId: string; subregionId: string; value: string } | null
 export type XZEditState = YEditState
@@ -14,6 +14,9 @@ export type SubregionListItem = {
   height?: number
   z: number
   regionName?: string
+  isPolygon?: boolean
+  boundaryMinY?: number
+  boundaryMaxY?: number
 }
 
 export type SubregionListRowProps = {
@@ -35,6 +38,7 @@ export type SubregionListRowProps = {
   deleteLabel: string
   onCopyTp: (item: SubregionListItem) => void
   onPing?: (item: SubregionListItem) => void
+  onEditBoundary?: (item: SubregionListItem) => void
   listItemRef?: React.Ref<HTMLLIElement>
   listItemClassName?: string
   eyebrow?: string
@@ -59,6 +63,7 @@ export function SubregionListRow({
   deleteLabel,
   onCopyTp,
   onPing,
+  onEditBoundary,
   listItemRef,
   listItemClassName,
   eyebrow
@@ -140,6 +145,23 @@ export function SubregionListRow({
           <Trash2 className="w-3.5 h-3.5" />
         </button>
       </div>
+      {item.isPolygon ? (
+        <div className="flex flex-wrap items-center gap-x-1 text-gray-400">
+          <span>
+            Polygon · Y{item.boundaryMinY ?? '—'}–{item.boundaryMaxY ?? '—'}
+          </span>
+          {onEditBoundary && (
+            <button
+              type="button"
+              onClick={() => onEditBoundary(item)}
+              className="text-gray-400 p-0.5 rounded transition-colors hover:bg-gray-600 hover:text-white shrink-0"
+              title="Edit structure boundary"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+      ) : (
       <div className="flex flex-wrap items-center gap-x-1 text-gray-400">
         {updateX && setEditingX ? (
           editingX?.subregionId === item.subregionId ? (
@@ -281,6 +303,7 @@ export function SubregionListRow({
           </>
         )}
       </div>
+      )}
       {item.regionName && <span className="text-gray-500 text-xs pl-0">— {item.regionName}</span>}
     </li>
   )

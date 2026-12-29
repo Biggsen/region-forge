@@ -54,7 +54,7 @@ Export is **client-side only**: build a YAML string, wrap in a `Blob`, trigger b
 | `disabled` | Yes | Excluded entirely |
 | `centerPoint` `{x,z,y?}` | If hearts on | `heart_of_{id}` cuboid |
 | `nervePoint` `{x,z,y?}` | If nerves on, overworld only | `nerve_of_{id}` cuboid |
-| `subregions[]` | If villages/structures on | Cuboids with `parent:` |
+| `subregions[]` | If villages/structures on | Cuboids with `parent:`; polygonal structures export as `poly2d` children |
 | `challengeLevel` | Only if greetings + subheading on | Text in greeting flags, not structured |
 | `isWater` | Yes | Y band 35–75; different greeting copy |
 | `hasSpawn`, `description`, themes, items, etc. | **No** | Used by `regions-meta.yml` / other exports |
@@ -63,7 +63,7 @@ Export is **client-side only**: build a YAML string, wrap in a `Blob`, trigger b
 
 | Field | Notes |
 |--------|--------|
-| `name`, `type`, `x`, `z`, `radius` | Village cuboid on XZ; structure needs **`y`** or row is **skipped** (`null`) |
+| `name`, `type`, `x`, `z`, `radius` | Village cuboid on XZ; cuboid structure needs **`y`** or row is **skipped** (`null`). Polygonal structures export `poly2d` from `boundaryPoints` / `boundaryMinY` / `boundaryMaxY` and do not require locator `y`. |
 | `structureType` | One of `STRUCTURE_TYPES` — drives cuboid size/offset |
 | `height` | Optional village vertical span override |
 

@@ -8,6 +8,8 @@ import { generateId, generateRegionYAML, moveRegionPoints, calculateRegionCenter
 import { saveRegions, loadRegions, saveSelectedRegion, loadSelectedRegion, migrateRegionsForLegacyStructureIds } from '../utils/persistenceUtils'
 import { applyActivationAssignments, applyClueUpdates, applyStructureAssignments, clearLocationCluesForStructure, regionWithCluesCleared, withAnchorPoint, type ActivationAssignment, type ClueUpdate, type StructureAssignment } from '../utils/ampActivationUtils'
 import { parseVillageCSV, createVillageSubregion, createStructureSubregion, findParentRegion, ANCIENT_CITY_IMPORT_Y, OCEAN_MONUMENT_IMPORT_Y, buildManualStructureSubregion, parseRegionHeartImportRows, parseRegionNerveImportRows, parseRegionSoulImportRows, collectTakenRegionSlugs, subregionRenameRejected } from '../utils/villageUtils'
+import { parseStructureCSV } from '../utils/structureCsv'
+import { applyStructureLocatorUpdate, validateStructureBoundary } from '../utils/structureBoundary'
 import { generateVillageNameByWorldType } from '../utils/nameGenerator'
 import { isStructureTypeAllowed } from '../utils/structureCompatibility'
 
@@ -397,10 +399,13 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
       throw new Error(`Structure type ${structureType} is not available in this dimension`)
     }
     try {
-      const rows = parseVillageCSV(csvContent)
+      const parsed = parseStructureCSV(csvContent)
+      const rows = parsed.rows
       const results = {
         added: 0,
         orphaned: 0,
+        rejected: parsed.rejected.length,
+        rejectedRows: parsed.rejected,
         orphanedVillages: [] as { x: number; z: number; y?: number; details: string; type: string }[],
         suffixed: [] as { name: string; regionName: string; structureType: StructureType }[],
         cancelled: false
@@ -663,7 +668,7 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
             ...region,
             subregions: (region.subregions || []).map(sub =>
               sub.id === subregionId && sub.type === 'structure'
-                ? { ...sub, y }
+                ? applyStructureLocatorUpdate(sub, { y })
                 : sub
             )
           }
@@ -678,7 +683,7 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
             ...region,
             subregions: (region.subregions || []).map(sub =>
               sub.id === subregionId && sub.type === 'structure'
-                ? { ...sub, x }
+                ? applyStructureLocatorUpdate(sub, { x })
                 : sub
             )
           }
@@ -693,12 +698,56 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
             ...region,
             subregions: (region.subregions || []).map(sub =>
               sub.id === subregionId && sub.type === 'structure'
-                ? { ...sub, z }
+                ? applyStructureLocatorUpdate(sub, { z })
                 : sub
             )
           }
         : region
     ))
+  }, [])
+
+  const updateStructureBoundary = useCallback((
+    regionId: string,
+    subregionId: string,
+    update: {
+      x: number
+      z: number
+      y?: number
+      boundaryPoints: { x: number; z: number }[]
+      boundaryMinY: number
+      boundaryMaxY: number
+    }
+  ): boolean => {
+    const validated = validateStructureBoundary(update.boundaryPoints, update.boundaryMinY, update.boundaryMaxY)
+    if (!validated.ok) return false
+    if (!Number.isInteger(update.x) || !Number.isInteger(update.z)) return false
+    if (update.y !== undefined && !Number.isInteger(update.y)) return false
+
+    setRegions(prev => prev.map(region =>
+      region.id === regionId
+        ? {
+            ...region,
+            subregions: (region.subregions || []).map(sub => {
+              if (sub.id !== subregionId || sub.type !== 'structure') return sub
+              const next = {
+                ...sub,
+                x: update.x,
+                z: update.z,
+                boundaryPoints: validated.boundary.points,
+                boundaryMinY: validated.boundary.minY,
+                boundaryMaxY: validated.boundary.maxY
+              }
+              if (update.y === undefined) {
+                delete next.y
+              } else {
+                next.y = update.y
+              }
+              return next
+            })
+          }
+        : region
+    ))
+    return true
   }, [])
 
   const updateVillageSubregionY = useCallback((regionId: string, subregionId: string, y: number | undefined) => {
@@ -1099,6 +1148,7 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
     updateStructureSubregionY,
     updateStructureSubregionX,
     updateStructureSubregionZ,
+    updateStructureBoundary,
     updateVillageSubregionY,
     updateVillageSubregionHeight,
     regenerateVillageNames,
