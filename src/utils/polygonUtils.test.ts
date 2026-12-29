@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { generateRegionYAML } from './polygonUtils'
+import { generateRegionYAML, simplifyPolygonVertices } from './polygonUtils'
 import type { Region } from '../types'
 
 const minimalRegion = (overrides: Partial<Region> = {}): Region => ({
@@ -116,5 +116,38 @@ describe('generateRegionYAML', () => {
       'overworld'
     )
     expect(yaml).not.toContain('soul_of_')
+  })
+})
+
+describe('simplifyPolygonVertices', () => {
+  it('combines collinear vertices on a closed ring', () => {
+    const squareWithMidpoints = [
+      { x: 0, z: 0 },
+      { x: 20, z: 0 },
+      { x: 40, z: 0 },
+      { x: 40, z: 20 },
+      { x: 40, z: 40 },
+      { x: 20, z: 40 },
+      { x: 0, z: 40 },
+      { x: 0, z: 20 }
+    ]
+    expect(simplifyPolygonVertices(squareWithMidpoints, 10)).toEqual([
+      { x: 0, z: 0 },
+      { x: 40, z: 0 },
+      { x: 40, z: 40 },
+      { x: 0, z: 40 }
+    ])
+  })
+
+  it('reduces a dense stepped outline while keeping a valid ring', () => {
+    const stepped: { x: number; z: number }[] = []
+    for (let i = 0; i < 20; i++) {
+      stepped.push({ x: i, z: 0 })
+      stepped.push({ x: i, z: 1 })
+    }
+    stepped.push({ x: 20, z: 0 }, { x: 20, z: 20 }, { x: 0, z: 20 })
+    const simplified = simplifyPolygonVertices(stepped, 10)
+    expect(simplified.length).toBeGreaterThanOrEqual(3)
+    expect(simplified.length).toBeLessThan(stepped.length)
   })
 })

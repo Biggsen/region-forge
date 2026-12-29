@@ -221,7 +221,12 @@ export function AdvancedPanel() {
     rejected?: number
     rejectedRows?: { line: number; reason: string; x?: number; z?: number }[]
   } | null>(null)
-  const [editingBoundary, setEditingBoundary] = useState<{ regionId: string; subregionId: string } | null>(null)
+  const [editingBoundary, setEditingBoundary] = useState<{
+    regionId: string
+    subregionId: string
+    session: 'edit' | 'preview'
+    structureType?: StructureType
+  } | null>(null)
   const [reviewingSlugName, setReviewingSlugName] = useState<{ regionId: string; subregionId: string; value: string } | null>(null)
   const [reviewSlugNameError, setReviewSlugNameError] = useState<string | null>(null)
   const [duplicateIdCheckOn, setDuplicateIdCheckOn] = useState(false)
@@ -1667,7 +1672,7 @@ export function AdvancedPanel() {
                                   toast.showToast('Teleport command copied', 'success')
                                 }}
                                 onPing={target => pingStructureOnMap(target, item.structureType)}
-                                onEditBoundary={target => setEditingBoundary({ regionId: target.regionId, subregionId: target.subregionId })}
+                                onEditBoundary={target => setEditingBoundary({ regionId: target.regionId, subregionId: target.subregionId, session: 'edit' })}
                                 deleteLabel="Delete structure"
                                 onDelete={target => {
                                   setPendingSubregionDelete({
@@ -1826,6 +1831,24 @@ export function AdvancedPanel() {
                         </button>
                         {isExpanded && (
                           <div className="bg-gray-800/50 px-3 py-2 border-t border-gray-600 max-h-48 overflow-y-auto">
+                            {items.some(item => item.isPolygon) && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const firstPolygon = items.find(item => item.isPolygon)
+                                  if (!firstPolygon) return
+                                  setEditingBoundary({
+                                    regionId: firstPolygon.regionId,
+                                    subregionId: firstPolygon.subregionId,
+                                    session: 'preview',
+                                    structureType
+                                  })
+                                }}
+                                className="mb-2 text-xs text-gray-400 hover:text-gray-300 underline cursor-pointer focus:outline-none"
+                              >
+                                Preview
+                              </button>
+                            )}
                             <ul className="space-y-1.5 text-sm">
                               {items.map(item => (
                                 <SubregionListRow
@@ -1845,7 +1868,7 @@ export function AdvancedPanel() {
                                     toast.showToast('Teleport command copied', 'success')
                                   }}
                                   onPing={target => pingStructureOnMap(target, structureType)}
-                                  onEditBoundary={target => setEditingBoundary({ regionId: target.regionId, subregionId: target.subregionId })}
+                                  onEditBoundary={target => setEditingBoundary({ regionId: target.regionId, subregionId: target.subregionId, session: 'edit' })}
                                   deleteLabel="Delete structure"
                                   onDelete={target => {
                                     setPendingSubregionDelete({
@@ -2337,11 +2360,42 @@ export function AdvancedPanel() {
         if (!region || !sub || !isPolygonalStructure(sub) || !sub.boundaryPoints || sub.boundaryMinY === undefined || sub.boundaryMaxY === undefined) {
           return null
         }
+        const previewFamily = editingBoundary.session === 'preview' && editingBoundary.structureType
+          ? availableRegions
+              .flatMap(familyRegion =>
+                (familyRegion.subregions || [])
+                  .filter((item): item is typeof item & { structureType: StructureType } =>
+                    item.type === 'structure' && item.structureType === editingBoundary.structureType && isPolygonalStructure(item)
+                  )
+                  .map(item => ({
+                    regionId: familyRegion.id,
+                    subregionId: item.id,
+                    x: item.x,
+                    z: item.z,
+                    name: item.name
+                  }))
+              )
+              .sort((a, b) => a.x - b.x || a.z - b.z || a.name.localeCompare(b.name))
+          : []
+        const previewIndex = previewFamily.findIndex(item => item.subregionId === sub.id)
         return (
           <StructureBoundaryEditorModal
             isOpen
             name={sub.name}
-            mapState={mapState.mapState}
+            structureKey={sub.id}
+            session={editingBoundary.session}
+            previewIndex={Math.max(0, previewIndex)}
+            previewCount={previewFamily.length}
+            onPreviewStep={delta => {
+              if (previewFamily.length < 2 || previewIndex < 0) return
+              const next = previewFamily[(previewIndex + delta + previewFamily.length) % previewFamily.length]
+              setEditingBoundary({
+                regionId: next.regionId,
+                subregionId: next.subregionId,
+                session: 'preview',
+                structureType: editingBoundary.structureType
+              })
+            }}
             initial={{
               x: sub.x,
               y: sub.y,
@@ -2354,7 +2408,7 @@ export function AdvancedPanel() {
             onSave={value => {
               const ok = regions.updateStructureBoundary(region.id, sub.id, value)
               if (!ok) return 'Could not save the boundary'
-              setEditingBoundary(null)
+              if (editingBoundary.session === 'edit') setEditingBoundary(null)
               return null
             }}
           />

@@ -564,6 +564,7 @@ export function halvePolygonVertices(
 /**
  * Simplify polygon using Ramer–Douglas–Peucker while preserving overall shape.
  * Tolerance controls allowable deviation; higher values remove more points.
+ * The ring is treated as closed so the edge from last vertex back to first is simplified too.
  */
 export function simplifyPolygonVertices(
   points: { x: number; z: number }[],
@@ -572,8 +573,7 @@ export function simplifyPolygonVertices(
   if (points.length <= 3) return points
   const eps = Math.max(0, tolerance)
 
-  // Treat as closed polygon: simplify the open ring and then reconstruct
-  const open = [...points]
+  const ring = [...points, points[0]]
 
   function perpendicularDistance(p: { x: number; z: number }, a: { x: number; z: number }, b: { x: number; z: number }) {
     const dx = b.x - a.x
@@ -602,14 +602,17 @@ export function simplifyPolygonVertices(
     }
   }
 
-  // Run RDP over the open ring, then ensure closure by keeping first point
-  const keepFlags = new Array(open.length).fill(false)
+  const keepFlags = new Array(ring.length).fill(false)
   keepFlags[0] = true
-  keepFlags[open.length - 1] = true
-  rdp(open, 0, open.length - 1, keepFlags)
-  const simplified = open.filter((_, i) => keepFlags[i])
+  keepFlags[ring.length - 1] = true
+  rdp(ring, 0, ring.length - 1, keepFlags)
+  const simplified = ring.filter((_, i) => keepFlags[i])
+  const first = simplified[0]
+  const last = simplified[simplified.length - 1]
+  if (simplified.length > 1 && first && last && first.x === last.x && first.z === last.z) {
+    simplified.pop()
+  }
 
-  // For polygons, ensure we have at least 3 points
   if (simplified.length < 3) return points
   return simplified
 }

@@ -1,5 +1,13 @@
 import type { Subregion } from '../types'
 import { calculatePolygonArea } from './polygonUtils'
+import { simplifyStructureBoundaryOrthogonal } from './structureBoundarySimplify'
+
+/** Slider floor: keep the original structure vertices. */
+export const STRUCTURE_BOUNDARY_SIMPLIFY_MIN = 0
+/** Slider ceiling for structure simplify, in world units. Raise this to allow a stronger cleanup. */
+export const STRUCTURE_BOUNDARY_SIMPLIFY_MAX = 16
+/** Default orthogonal simplify band used by structure simplify helpers, in world units. */
+export const STRUCTURE_BOUNDARY_SIMPLIFY_TOLERANCE = 4
 
 export type BoundaryPoint = { x: number; z: number }
 
@@ -134,6 +142,24 @@ export function applyStructureLocatorUpdate(
     ...(update.z !== undefined ? { z: update.z } : {}),
     ...('y' in update ? { y: update.y } : {})
   }
+}
+
+export function previewStructureBoundarySimplify(
+  points: BoundaryPoint[],
+  tolerance: number
+): BoundaryPoint[] {
+  const copy = points.map(point => ({ x: point.x, z: point.z }))
+  if (tolerance <= STRUCTURE_BOUNDARY_SIMPLIFY_MIN) return copy
+  return simplifyStructureBoundaryOrthogonal(copy, tolerance)
+}
+
+export function simplifyStructureBoundaryPoints(
+  points: BoundaryPoint[],
+  minY: number,
+  maxY: number,
+  tolerance: number = STRUCTURE_BOUNDARY_SIMPLIFY_TOLERANCE
+): BoundaryValidationResult {
+  return validateStructureBoundary(previewStructureBoundarySimplify(points, tolerance), minY, maxY)
 }
 
 export function isPolygonalStructure(subregion: Subregion): boolean {
