@@ -1,6 +1,6 @@
 import { Subregion, Region, StructureType, STRUCTURE_TYPES } from '../types'
 import { isPointInPolygon } from './polygonUtils'
-import { generateVillageNameByWorldType, generateJunglePyramidName, generateIglooName, generateDesertPyramidName, generateDesertWellName, generatePillagerOutpostName, generateAncientCityName, generateTrailRuinsName, generateBuriedTreasureName, generateWoodlandMansionName, generateSwampHutName, generateShipwreckName, generateOceanRuinName, generateOceanMonumentName, generateRuinedPortalName, generateBastionRemnantName, extractBastionPiglinName } from './nameGenerator'
+import { generateVillageNameByWorldType, generateJunglePyramidName, generateIglooName, generateDesertPyramidName, generateDesertWellName, generatePillagerOutpostName, generateAncientCityName, generateTrailRuinsName, generateBuriedTreasureName, generateWoodlandMansionName, generateSwampHutName, generateShipwreckName, generateOceanRuinName, generateOceanMonumentName, generateRuinedPortalName, generateBastionRemnantName, extractBastionPiglinName, generateNetherFortressName } from './nameGenerator'
 import { isStructureTypeAllowed } from './structureCompatibility'
 import { isPolygonalStructure } from './structureBoundary'
 
@@ -293,6 +293,33 @@ export function getBastionRemnantCuboid(x: number, z: number, y: number): { minX
   }
 }
 
+/**
+ * Horizontal half-span from the fortress locator.
+ * Cubiomes/start coordinates are often not the geometric centre, and fortresses have no vanilla max_distance_from_center.
+ */
+export const FORTRESS_EXPORT_HALF_SPAN_XZ = 128
+
+/** Blocks below the locator y. */
+export const FORTRESS_EXPORT_Y_BELOW = 32
+/** Blocks above the locator y. */
+export const FORTRESS_EXPORT_Y_ABOVE = 16
+
+/**
+ * Nether fortress regions.yml cuboid. CSV (x, y, z) is the locator.
+ * X/Z: ±{@link FORTRESS_EXPORT_HALF_SPAN_XZ}. Y: y−{@link FORTRESS_EXPORT_Y_BELOW} … y+{@link FORTRESS_EXPORT_Y_ABOVE}.
+ */
+export function getFortressCuboid(x: number, z: number, y: number): { minX: number; maxX: number; minZ: number; maxZ: number; minY: number; maxY: number } {
+  const dxz = FORTRESS_EXPORT_HALF_SPAN_XZ
+  return {
+    minX: x - dxz,
+    maxX: x + dxz,
+    minZ: z - dxz,
+    maxZ: z + dxz,
+    minY: y - FORTRESS_EXPORT_Y_BELOW,
+    maxY: y + FORTRESS_EXPORT_Y_ABOVE
+  }
+}
+
 const STRUCTURE_NAME_GENERATORS: Record<StructureType, () => string> = {
   [STRUCTURE_TYPES.JUNGLE_TEMPLE]: generateJunglePyramidName,
   [STRUCTURE_TYPES.IGLOO]: generateIglooName,
@@ -309,6 +336,7 @@ const STRUCTURE_NAME_GENERATORS: Record<StructureType, () => string> = {
   [STRUCTURE_TYPES.OCEAN_MONUMENT]: generateOceanMonumentName,
   [STRUCTURE_TYPES.RUINED_PORTAL]: generateRuinedPortalName,
   [STRUCTURE_TYPES.BASTION_REMNANT]: generateBastionRemnantName,
+  [STRUCTURE_TYPES.FORTRESS]: generateNetherFortressName,
 }
 
 export interface VillageData {
@@ -917,6 +945,7 @@ export function generateSubregionYAML(subregion: Subregion, parentRegionName: st
   const isOceanMonument = isStructure && subregion.structureType === STRUCTURE_TYPES.OCEAN_MONUMENT
   const isRuinedPortal = isStructure && subregion.structureType === STRUCTURE_TYPES.RUINED_PORTAL
   const isBastionRemnant = isStructure && subregion.structureType === STRUCTURE_TYPES.BASTION_REMNANT
+  const isFortress = isStructure && subregion.structureType === STRUCTURE_TYPES.FORTRESS
 
   if (isStructure && !isStructureTypeAllowed(dimension, subregion.structureType)) {
     return null
@@ -1052,6 +1081,14 @@ export function generateSubregionYAML(subregion: Subregion, parentRegionName: st
     maxY = Math.min(worldMaxY, cuboid.maxY)
   } else if (isBastionRemnant && subregion.y !== undefined) {
     const cuboid = getBastionRemnantCuboid(subregion.x, subregion.z, subregion.y)
+    minX = cuboid.minX
+    maxX = cuboid.maxX
+    minZ = cuboid.minZ
+    maxZ = cuboid.maxZ
+    minY = Math.max(worldMinY, cuboid.minY)
+    maxY = Math.min(worldMaxY, cuboid.maxY)
+  } else if (isFortress && subregion.y !== undefined) {
+    const cuboid = getFortressCuboid(subregion.x, subregion.z, subregion.y)
     minX = cuboid.minX
     maxX = cuboid.maxX
     minZ = cuboid.minZ

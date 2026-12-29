@@ -451,7 +451,7 @@ describe('buildRegionsMetaRoot', () => {
     expect(rows.some(row => row.kind === 'soul' || row.id.startsWith('soul_of_'))).toBe(false)
   })
 
-  it('exports nether bastion structure rows and families, omits villages and incompatible types', () => {
+  it('exports nether bastion and fortress structure rows and families, omits villages and incompatible types', () => {
     const root = buildRegionsMetaRoot({
       ...baseParams,
       dimension: 'nether',
@@ -480,6 +480,16 @@ describe('buildRegionsMetaRoot', () => {
               structureType: STRUCTURE_TYPES.BASTION_REMNANT,
             },
             {
+              id: 'ft1',
+              name: 'Witherwatch',
+              x: 40,
+              z: 44,
+              y: 70,
+              radius: 64,
+              type: 'structure',
+              structureType: STRUCTURE_TYPES.FORTRESS,
+            },
+            {
               id: 'rp1',
               name: 'Twilight Rift',
               x: 30,
@@ -502,8 +512,14 @@ describe('buildRegionsMetaRoot', () => {
       kind: 'structure',
       structureType: 'bastion_remnant',
     })
+    expect(rows.find(row => row.id === 'witherwatch')).toMatchObject({
+      world: 'nether',
+      kind: 'structure',
+      structureType: 'fortress',
+    })
     expect(root!.structureFamilies).toEqual({
       bastion_remnant: { label: 'Bastion Remnants', shortLabel: 'Bastions', counter: 'bastions_found' },
+      fortress: { label: 'Nether Fortresses', shortLabel: 'Fortresses', counter: 'fortresses_found' },
     })
     expect(rows.find(row => row.id === 'heart_of_dradacliff')?.activationStructure).toBe('gilded_keep')
   })

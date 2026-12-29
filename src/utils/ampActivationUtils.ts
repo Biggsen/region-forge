@@ -24,6 +24,7 @@ const STRUCTURE_TYPE_LABELS: Record<StructureType, string> = {
   [STRUCTURE_TYPES.OCEAN_MONUMENT]: 'Ocean Monument',
   [STRUCTURE_TYPES.RUINED_PORTAL]: 'Ruined Portal',
   [STRUCTURE_TYPES.BASTION_REMNANT]: 'Bastion Remnant',
+  [STRUCTURE_TYPES.FORTRESS]: 'Nether Fortress',
 }
 
 export type ActivationAssignment = {

@@ -20,6 +20,7 @@ const OVERWORLD_STRUCTURE_TYPES: StructureType[] = [
 
 const NETHER_STRUCTURE_TYPES: StructureType[] = [
   STRUCTURE_TYPES.BASTION_REMNANT,
+  STRUCTURE_TYPES.FORTRESS,
 ]
 
 /** Structure families allowed on the open map. End uses the overworld catalogue. */

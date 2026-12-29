@@ -1646,6 +1646,224 @@ export function isValidBastionRemnantName(name: string): boolean {
   return false
 }
 
+// --- Nether Fortress (arcane ceremonial strongholds, distinct from Piglin bastions) ---
+
+const NETHER_FORTRESS_NOUNS = [
+  'Fortress', 'Citadel', 'Sanctum', 'Sepulchre', 'Crucible', 'Temple', 'Cathedral',
+  'Monastery', 'Shrine', 'Necropolis', 'Redoubt', 'Mausoleum', 'Altar'
+] as const
+
+const NETHER_FORTRESS_ANCIENT_NAMES = [
+  "Oth'iel", 'Thaelith', 'Moryx', 'Zhaeriel', "Xae'thun", 'Xevyss', "Nyx'iel", 'Ulnareth',
+  'Aethyss', 'Nhalvyr', 'Xalreth', 'Vaelith', 'Ithyrael', 'Netharis', 'Ythrael', "Xy'oth",
+  'Naevyss', 'Uthrael', 'Azhuriel', 'Elythar'
+] as const
+
+const NETHER_FORTRESS_ADJECTIVES = [
+  'Profane', 'Unhallowed', 'Chthonic', 'Nameless', 'Eldritch', 'Forbidden', 'Undying', 'Eternal',
+  'Blasphemous', 'Heretical', 'Unholy', 'Veiled', 'Unseen', 'Sundered', 'Damned', 'Condemned',
+  'Unforgiven', 'Shrouded', 'Malevolent', 'Sacrilegious'
+] as const
+
+const NETHER_FORTRESS_THEMATIC_PHRASES = [
+  'Black Covenant', 'Silent Host', 'Veiled Eye', 'Obsidian Circle', 'Crimson Order', 'Ashen Brotherhood',
+  'Final Rite', 'Ninth Seal', 'Severed Soul', 'Broken Oath', 'Last Sacrifice', 'Forbidden Rite',
+  'Nameless God', 'Hollow King', 'Pale Sovereign', 'Undying Prophet', 'Blind Oracle', 'Shattered God',
+  'Black Sun', 'Crimson Eclipse', 'Dying Star', 'Eternal Night', 'Bleeding Moon', 'Endless Void',
+  'Shattered Crown', 'Withered Hand', 'Empty Throne', 'Black Chalice', 'Broken Sigil', 'Hollow Mask',
+  'Undying Flame', 'Eternal Pyre', 'Cursed Host', 'Devouring Shadow', 'Silent Death', 'Black Flame'
+] as const
+
+const NETHER_FORTRESS_ABSTRACT_CONCEPTS = [
+  'Eternal Penance', 'Divine Ruin', 'Forbidden Ascension', 'Endless Torment', 'Final Judgement',
+  'Perpetual Sorrow', 'Sacred Decay', 'Eternal Damnation', 'Unending Agony', 'Profane Worship',
+  'Ancient Wrath', 'Absolute Silence', 'Endless Despair', 'Cursed Eternity', 'Eternal Exile',
+  'Forbidden Knowledge', 'Unholy Communion', 'Silent Oblivion', 'Divine Corruption', 'Endless Suffering'
+] as const
+
+const NETHER_FORTRESS_CEREMONIAL_NAMES = [
+  'The Covenant of Ash',
+  'The Ninth Seal',
+  'The Black Covenant',
+  'The Throne of the Undying',
+  'The Order of the Veiled Eye',
+  'The Last Rite',
+  'The Hollow Crown',
+  'The Dominion of the Damned',
+  'The Obsidian Covenant',
+  'The Vigil of the Forsaken',
+  'The Eternal Pyre',
+  'The Crimson Eclipse',
+  'The Silence of the Gods',
+  'The Temple of Endless Night',
+  'The Ascension of the Damned',
+  'The Shattered Throne',
+  'The Final Sacrifice',
+  'The Black Communion',
+  'The Seat of Oblivion',
+  'The Crown of Sorrows',
+  'The Order of the Hollow King',
+  'The Gates of Penance',
+  'The Unbroken Oath',
+  'The Altar of the Nameless'
+] as const
+
+const NETHER_FORTRESS_FALLBACK_NAME = 'The Unhallowed Fortress'
+
+const NETHER_FORTRESS_NOUN_SET = new Set<string>(NETHER_FORTRESS_NOUNS)
+const NETHER_FORTRESS_ANCIENT_SET = new Set<string>(NETHER_FORTRESS_ANCIENT_NAMES)
+const NETHER_FORTRESS_ADJECTIVE_SET = new Set<string>(NETHER_FORTRESS_ADJECTIVES)
+const NETHER_FORTRESS_THEME_SET = new Set<string>(NETHER_FORTRESS_THEMATIC_PHRASES)
+const NETHER_FORTRESS_ABSTRACT_SET = new Set<string>(NETHER_FORTRESS_ABSTRACT_CONCEPTS)
+const NETHER_FORTRESS_CEREMONIAL_SET = new Set<string>(NETHER_FORTRESS_CEREMONIAL_NAMES)
+
+type NetherFortressPatternId =
+  | 'noun_of_theme'
+  | 'ceremonial'
+  | 'noun_of_ancient'
+  | 'noun_of_abstract'
+  | 'the_adjective_noun'
+
+const NETHER_FORTRESS_PATTERN_WEIGHTS: { id: NetherFortressPatternId; weight: number }[] = [
+  { id: 'noun_of_theme', weight: 35 },
+  { id: 'ceremonial', weight: 25 },
+  { id: 'noun_of_ancient', weight: 15 },
+  { id: 'noun_of_abstract', weight: 15 },
+  { id: 'the_adjective_noun', weight: 10 },
+]
+
+const NETHER_FORTRESS_PATTERN_WEIGHT_TOTAL = NETHER_FORTRESS_PATTERN_WEIGHTS.reduce(
+  (s, p) => s + p.weight,
+  0
+)
+
+function netherFortressTokenNorm(token: string): string {
+  return token.toLowerCase().replace(/[^a-z]/g, '')
+}
+
+function netherFortressContentWords(name: string): string[] {
+  return name
+    .split(' ')
+    .map(netherFortressTokenNorm)
+    .filter(token => token !== '' && token !== 'of' && token !== 'the')
+}
+
+function netherFortressHasAwkwardRepetition(name: string): boolean {
+  const words = netherFortressContentWords(name)
+  return new Set(words).size !== words.length
+}
+
+function netherFortressNounEchoesPhrase(noun: string, phrase: string): boolean {
+  const nounNorm = netherFortressTokenNorm(noun)
+  return phrase.split(' ').some(token => netherFortressTokenNorm(token) === nounNorm)
+}
+
+function pickNetherFortressWeightedPattern(): NetherFortressPatternId {
+  let r = Math.random() * NETHER_FORTRESS_PATTERN_WEIGHT_TOTAL
+  for (const { id, weight } of NETHER_FORTRESS_PATTERN_WEIGHTS) {
+    r -= weight
+    if (r <= 0) return id
+  }
+  return NETHER_FORTRESS_PATTERN_WEIGHTS[0].id
+}
+
+function buildNetherFortressCandidate(pattern: NetherFortressPatternId): string {
+  const noun = () => pick(NETHER_FORTRESS_NOUNS)
+  const ancient = () => pick(NETHER_FORTRESS_ANCIENT_NAMES)
+  const adjective = () => pick(NETHER_FORTRESS_ADJECTIVES)
+  const theme = () => pick(NETHER_FORTRESS_THEMATIC_PHRASES)
+  const abstract = () => pick(NETHER_FORTRESS_ABSTRACT_CONCEPTS)
+
+  switch (pattern) {
+    case 'noun_of_theme':
+      return `${noun()} of the ${theme()}`
+    case 'ceremonial':
+      return pick(NETHER_FORTRESS_CEREMONIAL_NAMES)
+    case 'noun_of_ancient':
+      return `${noun()} of ${ancient()}`
+    case 'noun_of_abstract':
+      return `${noun()} of ${abstract()}`
+    case 'the_adjective_noun':
+      return `The ${adjective()} ${noun()}`
+    default:
+      return NETHER_FORTRESS_FALLBACK_NAME
+  }
+}
+
+/**
+ * Accepts only the weighted fortress patterns. Rejects repeated content words,
+ * noun echoes inside a following phrase, and obsolete compound or possessive shapes.
+ */
+export function isValidNetherFortressName(name: string): boolean {
+  const trimmed = name.trim().replace(/\s+/g, ' ')
+  if (trimmed.length === 0) return false
+  if (netherFortressHasAwkwardRepetition(trimmed)) return false
+
+  const tokens = trimmed.split(' ')
+  const norms = tokens.map(netherFortressTokenNorm)
+  for (let i = 0; i < norms.length - 1; i++) {
+    if (norms[i] !== '' && norms[i] === norms[i + 1]) return false
+  }
+
+  if (NETHER_FORTRESS_CEREMONIAL_SET.has(trimmed)) return true
+
+  // The {adjective} {noun}
+  if (tokens.length === 3 && tokens[0] === 'The') {
+    const adjective = tokens[1]
+    const noun = tokens[2]
+    return NETHER_FORTRESS_ADJECTIVE_SET.has(adjective)
+      && NETHER_FORTRESS_NOUN_SET.has(noun)
+      && netherFortressTokenNorm(adjective) !== netherFortressTokenNorm(noun)
+  }
+
+  // {noun} of the {theme}
+  const ofTheme = /^(.+) of the (.+)$/.exec(trimmed)
+  if (ofTheme) {
+    return NETHER_FORTRESS_NOUN_SET.has(ofTheme[1])
+      && NETHER_FORTRESS_THEME_SET.has(ofTheme[2])
+      && !netherFortressNounEchoesPhrase(ofTheme[1], ofTheme[2])
+  }
+
+  // {noun} of {ancientName} or {noun} of {abstractConcept}
+  const ofRest = /^(.+) of (.+)$/.exec(trimmed)
+  if (ofRest) {
+    if (!NETHER_FORTRESS_NOUN_SET.has(ofRest[1])) return false
+    if (NETHER_FORTRESS_ANCIENT_SET.has(ofRest[2])) return true
+    return NETHER_FORTRESS_ABSTRACT_SET.has(ofRest[2])
+      && !netherFortressNounEchoesPhrase(ofRest[1], ofRest[2])
+  }
+
+  return false
+}
+
+function tryBuildNetherFortressName(): string {
+  return buildNetherFortressCandidate(pickNetherFortressWeightedPattern()).replace(/\s+/g, ' ').trim()
+}
+
+const NETHER_FORTRESS_MAX_ATTEMPTS = 64
+
+export function generateNetherFortressName(): string {
+  for (let i = 0; i < NETHER_FORTRESS_MAX_ATTEMPTS; i++) {
+    const candidate = tryBuildNetherFortressName()
+    if (isValidNetherFortressName(candidate)) return candidate
+  }
+  return NETHER_FORTRESS_FALLBACK_NAME
+}
+
+export function generateNetherFortressNames(count: number): string[] {
+  const results = new Set<string>()
+  const maxAttempts = Math.max(count * 200, 5000)
+  let attempts = 0
+  while (results.size < count && attempts < maxAttempts) {
+    attempts++
+    const candidate = tryBuildNetherFortressName()
+    if (isValidNetherFortressName(candidate) && !results.has(candidate)) {
+      results.add(candidate)
+    }
+  }
+  return Array.from(results)
+}
+
 // --- Ocean monument (weighted adjective/noun patterns plus a curated list) ---
 
 type OceanMonumentPattern = (pools: OceanMonumentPools) => string

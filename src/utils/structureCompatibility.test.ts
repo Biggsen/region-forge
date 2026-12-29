@@ -3,17 +3,23 @@ import { STRUCTURE_TYPES } from '../types'
 import { isStructureTypeAllowed, structureTypesForDimension } from './structureCompatibility'
 
 describe('structureTypesForDimension', () => {
-  it('returns bastion remnants for nether and the overworld catalogue otherwise', () => {
-    expect(structureTypesForDimension('nether')).toEqual([STRUCTURE_TYPES.BASTION_REMNANT])
+  it('returns bastion remnants and fortresses for nether and the overworld catalogue otherwise', () => {
+    expect(structureTypesForDimension('nether')).toEqual([
+      STRUCTURE_TYPES.BASTION_REMNANT,
+      STRUCTURE_TYPES.FORTRESS,
+    ])
     expect(structureTypesForDimension('overworld')).toContain(STRUCTURE_TYPES.RUINED_PORTAL)
     expect(structureTypesForDimension('overworld')).not.toContain(STRUCTURE_TYPES.BASTION_REMNANT)
+    expect(structureTypesForDimension('overworld')).not.toContain(STRUCTURE_TYPES.FORTRESS)
     expect(structureTypesForDimension('end')).toEqual(structureTypesForDimension('overworld'))
   })
 
   it('rejects missing, unknown, and cross-dimension types', () => {
     expect(isStructureTypeAllowed('nether', STRUCTURE_TYPES.BASTION_REMNANT)).toBe(true)
+    expect(isStructureTypeAllowed('nether', STRUCTURE_TYPES.FORTRESS)).toBe(true)
     expect(isStructureTypeAllowed('nether', STRUCTURE_TYPES.RUINED_PORTAL)).toBe(false)
     expect(isStructureTypeAllowed('overworld', STRUCTURE_TYPES.BASTION_REMNANT)).toBe(false)
+    expect(isStructureTypeAllowed('overworld', STRUCTURE_TYPES.FORTRESS)).toBe(false)
     expect(isStructureTypeAllowed('end', STRUCTURE_TYPES.JUNGLE_TEMPLE)).toBe(true)
     expect(isStructureTypeAllowed('nether', undefined)).toBe(false)
     expect(isStructureTypeAllowed('overworld', 'not_a_structure')).toBe(false)

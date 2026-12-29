@@ -51,7 +51,7 @@ A header that contains only some of `minY`, `maxY`, and `vertices` is invalid.
 | Column | Required | Description |
 |--------|----------|-------------|
 | `seed` | Yes | World seed. Region Forge does not use it for placement. |
-| `structure` | Yes | Structure family, for example `bastion_remnant`. The import button still selects the family. |
+| `structure` | Yes | Structure family, for example `bastion_remnant` or `fortress`. The import button still selects the family. |
 | `x` | Yes | Locator X. Parent region, marker, ping, teleport, and `regions-meta.yml` coords use this. |
 | `y` | No | Locator Y / teleport height. Empty is allowed. Cuboid WorldGuard export still requires a locator `y`. |
 | `z` | Yes | Locator Z. |
@@ -135,7 +135,7 @@ seed;structure;x;y;z;details;minY;maxY;vertices
 1094103210;bastion_remnant;0;;-976;hoglin_stable;29;77;-2,-1007|49,-1007|49,-956|30,-956|30,-957|29,-958|19,-958|17,-956|-2,-956
 ```
 
-Current ExplorationBuild Bastion samples use an empty locator `y` and a padded piece-union ring.
+Current ExplorationBuild Bastion and Fortress samples use an empty locator `y` and a padded piece-union ring. Fortress rows use `structure=fortress`.
 
 ### 7.4 Mixed
 

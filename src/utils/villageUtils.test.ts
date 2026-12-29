@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { getJunglePyramidCuboid, getIglooCuboid, getTrailRuinsCuboid, getBuriedTreasureCuboid, getBastionRemnantCuboid, generateSubregionYAML, nameToRegionId, parseVillageCSV, createStructureSubregion, buildManualStructureSubregion, ANCIENT_CITY_IMPORT_Y, OCEAN_MONUMENT_IMPORT_Y, buildRegionHeartsVillageFormatCSV, buildRegionNervesVillageFormatCSV, buildRegionSoulsVillageFormatCSV, REGION_HEART_CSV_STRUCTURE, REGION_NERVE_CSV_STRUCTURE, REGION_SOUL_CSV_STRUCTURE, parseRegionHeartImportRows, parseRegionNerveImportRows, parseRegionSoulImportRows, allocateUniqueDisplayName, collectTakenRegionSlugs, collectUsedBastionPiglinNames, findDuplicateRegionIds, subregionRenameRejected } from './villageUtils'
+import { getJunglePyramidCuboid, getIglooCuboid, getTrailRuinsCuboid, getBuriedTreasureCuboid, getBastionRemnantCuboid, getFortressCuboid, generateSubregionYAML, nameToRegionId, parseVillageCSV, createStructureSubregion, buildManualStructureSubregion, ANCIENT_CITY_IMPORT_Y, OCEAN_MONUMENT_IMPORT_Y, buildRegionHeartsVillageFormatCSV, buildRegionNervesVillageFormatCSV, buildRegionSoulsVillageFormatCSV, REGION_HEART_CSV_STRUCTURE, REGION_NERVE_CSV_STRUCTURE, REGION_SOUL_CSV_STRUCTURE, parseRegionHeartImportRows, parseRegionNerveImportRows, parseRegionSoulImportRows, allocateUniqueDisplayName, collectTakenRegionSlugs, collectUsedBastionPiglinNames, findDuplicateRegionIds, subregionRenameRejected } from './villageUtils'
 import { extractBastionPiglinName } from './nameGenerator'
 import { STRUCTURE_TYPES } from '../types'
 
@@ -55,6 +55,20 @@ describe('getBastionRemnantCuboid', () => {
       maxZ: 30,
       minY: 44,
       maxY: 112
+    })
+  })
+})
+
+describe('getFortressCuboid', () => {
+  it('uses locator with ±128 XZ, y−32 … y+16', () => {
+    const r = getFortressCuboid(100, -50, 64)
+    expect(r).toEqual({
+      minX: -28,
+      maxX: 228,
+      minZ: -178,
+      maxZ: 78,
+      minY: 32,
+      maxY: 80
     })
   })
 })
@@ -944,6 +958,61 @@ describe('generateSubregionYAML', () => {
       y: 64
     }, 'MyRegion', 'overworld')
     expect(bastionOnOverworld).toBeNull()
+    const fortressOnOverworld = generateSubregionYAML({
+      id: 'ft2',
+      name: 'Witherwatch',
+      x: 100,
+      z: -50,
+      radius: 64,
+      type: 'structure',
+      structureType: STRUCTURE_TYPES.FORTRESS,
+      y: 64
+    }, 'MyRegion', 'overworld')
+    expect(fortressOnOverworld).toBeNull()
+  })
+
+  it('returns poly2d YAML for a polygonal fortress without locator y', () => {
+    const yaml = generateSubregionYAML({
+      id: 'ft-poly',
+      name: 'Witherwatch',
+      x: 0,
+      z: -976,
+      radius: 64,
+      type: 'structure',
+      structureType: STRUCTURE_TYPES.FORTRESS,
+      boundaryPoints: [
+        { x: -8, z: -990 },
+        { x: 24, z: -990 },
+        { x: 24, z: -958 },
+        { x: -8, z: -958 }
+      ],
+      boundaryMinY: 32,
+      boundaryMaxY: 74
+    }, 'MyRegion', 'nether')
+    expect(yaml).not.toBeNull()
+    expect(yaml).toContain('type: poly2d')
+    expect(yaml).toContain('min-y: 32')
+    expect(yaml).toContain('max-y: 74')
+    expect(yaml).toContain('- {x: -8, z: -990}')
+    expect(yaml).not.toContain('type: cuboid')
+  })
+
+  it('returns fortress cuboid YAML and clamps nether Y to 0–126', () => {
+    const subregion = {
+      id: 'ft1',
+      name: 'Witherwatch',
+      x: 100,
+      z: -50,
+      radius: 64,
+      type: 'structure' as const,
+      structureType: STRUCTURE_TYPES.FORTRESS,
+      y: 120
+    }
+    const yaml = generateSubregionYAML(subregion, 'MyRegion', 'nether')
+    expect(yaml).not.toBeNull()
+    expect(yaml).toContain('  witherwatch:')
+    expect(yaml).toContain('min: {x: -28, y: 88, z: -178}')
+    expect(yaml).toContain('max: {x: 228, y: 126, z: 78}')
   })
 
   it('returns ruined portal cuboid YAML (locator center; x/z ±8, y−6..y+10)', () => {

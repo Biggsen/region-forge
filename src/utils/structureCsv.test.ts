@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { parseStructureCSV } from './structureCsv'
 
 const fixturePath = resolve(dirname(fileURLToPath(import.meta.url)), '../test/fixtures/bastion_remnants.csv')
+const fortressFixturePath = resolve(dirname(fileURLToPath(import.meta.url)), '../test/fixtures/fortresses.csv')
 
 describe('parseStructureCSV', () => {
   it('parses the legacy cuboid header without a y column', () => {
@@ -62,6 +63,16 @@ describe('parseStructureCSV', () => {
     expect(result.rows).toHaveLength(3)
     expect(result.rows.every(row => row.boundaryPoints && row.boundaryPoints.length >= 3)).toBe(true)
     expect(result.rows[0]).toMatchObject({ x: -704, z: -608, details: 'bridge', boundaryMinY: 29, boundaryMaxY: 97 })
+    expect(result.rows[0].y).toBeUndefined()
+  })
+
+  it('parses the Fortress fixture as polygonal rows', () => {
+    const csv = readFileSync(fortressFixturePath, 'utf8')
+    const result = parseStructureCSV(csv)
+    expect(result.rejected).toHaveLength(0)
+    expect(result.rows).toHaveLength(3)
+    expect(result.rows.every(row => row.type === 'fortress' && row.boundaryPoints && row.boundaryPoints.length >= 3)).toBe(true)
+    expect(result.rows[0]).toMatchObject({ x: -704, z: -608, details: 'size=12', boundaryMinY: 28, boundaryMaxY: 70 })
     expect(result.rows[0].y).toBeUndefined()
   })
 })
