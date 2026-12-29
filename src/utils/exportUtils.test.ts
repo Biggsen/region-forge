@@ -450,6 +450,63 @@ describe('buildRegionsMetaRoot', () => {
     const rows = nether!.regions as Array<{ id: string; kind: string }>
     expect(rows.some(row => row.kind === 'soul' || row.id.startsWith('soul_of_'))).toBe(false)
   })
+
+  it('exports nether bastion structure rows and families, omits villages and incompatible types', () => {
+    const root = buildRegionsMetaRoot({
+      ...baseParams,
+      dimension: 'nether',
+      regions: [
+        baseRegion({
+          centerPoint: { x: 4, z: 8, y: 70 },
+          heartActivation: { structureId: 'br1' },
+          subregions: [
+            {
+              id: 'v1',
+              name: 'Acornbrook',
+              x: 10,
+              z: 12,
+              y: 64,
+              radius: 5,
+              type: 'village',
+            },
+            {
+              id: 'br1',
+              name: 'Gilded Keep',
+              x: 20,
+              z: 24,
+              y: 70,
+              radius: 64,
+              type: 'structure',
+              structureType: STRUCTURE_TYPES.BASTION_REMNANT,
+            },
+            {
+              id: 'rp1',
+              name: 'Twilight Rift',
+              x: 30,
+              z: 32,
+              y: 70,
+              radius: 64,
+              type: 'structure',
+              structureType: STRUCTURE_TYPES.RUINED_PORTAL,
+            },
+          ],
+        }),
+      ],
+    })
+
+    const rows = root!.regions as Array<{ id: string; kind: string; world?: string; structureType?: string; activationStructure?: string }>
+    expect(rows.find(row => row.id === 'acornbrook')).toBeUndefined()
+    expect(rows.find(row => row.id === 'twilight_rift')).toBeUndefined()
+    expect(rows.find(row => row.id === 'gilded_keep')).toMatchObject({
+      world: 'nether',
+      kind: 'structure',
+      structureType: 'bastion_remnant',
+    })
+    expect(root!.structureFamilies).toEqual({
+      bastion_remnant: { label: 'Bastion Remnants', shortLabel: 'Bastions', counter: 'bastions_found' },
+    })
+    expect(rows.find(row => row.id === 'heart_of_dradacliff')?.activationStructure).toBe('gilded_keep')
+  })
 })
 
 describe('getRegionsYmlExportStats', () => {

@@ -72,11 +72,16 @@ type EligibleAmp = {
   structure: NamedStructure
 }
 
+function clueStructures(regions: Region[], dimension: 'overworld' | 'nether' | 'end'): NamedStructure[] {
+  return dimension === 'end' ? [] : listNamedStructures(regions)
+}
+
 function eligibleAmps(regions: Region[], dimension: 'overworld' | 'nether' | 'end'): EligibleAmp[] {
-  const structures = dimension === 'overworld' ? listNamedStructures(regions) : []
+  const structures = clueStructures(regions, dimension)
   const byId = new Map(structures.map(structure => [structure.id, structure]))
   const eligible: EligibleAmp[] = []
   for (const amp of listPlacedAmps(regions)) {
+    if (dimension === 'nether' && amp.kind !== 'heart') continue
     if (!amp.itemId || !amp.structureId) continue
     const structure = byId.get(amp.structureId)
     if (!structure) continue
@@ -86,7 +91,7 @@ function eligibleAmps(regions: Region[], dimension: 'overworld' | 'nether' | 'en
 }
 
 function referenceClues(regions: Region[], dimension: 'overworld' | 'nether' | 'end'): string[] {
-  const structures = dimension === 'overworld' ? listNamedStructures(regions) : []
+  const structures = clueStructures(regions, dimension)
   const live = new Set(structures.map(structure => structure.id))
   const seen = new Set<string>()
   const clues: string[] = []
@@ -96,6 +101,7 @@ function referenceClues(regions: Region[], dimension: 'overworld' | 'nether' | '
     clues.push(clue)
   }
   for (const amp of listPlacedAmps(regions)) {
+    if (dimension === 'nether' && amp.kind !== 'heart') continue
     if (amp.structureId && live.has(amp.structureId)) add(amp.locationClue)
     if (amp.itemId) add(amp.activationClue)
   }
@@ -187,7 +193,8 @@ function readRecord(
   record: unknown,
   regions: Region[],
   structures: Map<string, NamedStructure>,
-  seen: Set<string>
+  seen: Set<string>,
+  dimension: 'overworld' | 'nether' | 'end'
 ): { update?: ClueUpdate; overwrite: boolean; location: boolean; activation: boolean; skip: boolean } {
   if (!record || typeof record !== 'object') return { overwrite: false, location: false, activation: false, skip: true }
   const row = record as Record<string, unknown>
@@ -204,6 +211,9 @@ function readRecord(
   if (seen.has(key)) return { overwrite: false, location: false, activation: false, skip: true }
   seen.add(key)
   const kind = ampType as AmpKind
+  if (dimension === 'nether' && kind !== 'heart') {
+    return { overwrite: false, location: false, activation: false, skip: true }
+  }
   const placed = listPlacedAmps(regions).find(amp => amp.regionId === regionId && amp.kind === kind)
   const structure = structures.get(structureId)
   if (!placed || placed.regionName.trim() !== regionName) return { overwrite: false, location: false, activation: false, skip: true }
@@ -251,7 +261,7 @@ export function readAmpClueImport(
   if (!Array.isArray(root.clues)) {
     return { ok: false, message: 'That file has no clue list. Nothing was changed.' }
   }
-  const structures = new Map((dimension === 'overworld' ? listNamedStructures(regions) : []).map(structure => [structure.id, structure]))
+  const structures = new Map(clueStructures(regions, dimension).map(structure => [structure.id, structure]))
   const seen = new Set<string>()
   const updates: ClueUpdate[] = []
   let skipped = 0
@@ -259,7 +269,7 @@ export function readAmpClueImport(
   let locationCount = 0
   let activationCount = 0
   for (const record of root.clues) {
-    const result = readRecord(record, regions, structures, seen)
+    const result = readRecord(record, regions, structures, seen, dimension)
     if (result.skip || !result.update) {
       skipped += 1
       continue

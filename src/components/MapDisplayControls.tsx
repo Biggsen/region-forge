@@ -127,16 +127,6 @@ export function MapDisplayControls({
               Villages
             </ToggleButton>
           )}
-          
-          {showVillagesOption && orphanedVillageMarkers.length > 0 && (
-            <ToggleButton
-              isActive={showOrphanedVillages}
-              onClick={toggleShowOrphanedVillages}
-              title="Show/hide orphaned village markers"
-            >
-              Orphaned ({orphanedVillageMarkers.length})
-            </ToggleButton>
-          )}
 
           {showAdvanced && (
             <ToggleButton
@@ -145,6 +135,16 @@ export function MapDisplayControls({
               title="Show/hide structures on map"
             >
               Structures
+            </ToggleButton>
+          )}
+          
+          {showVillagesOption && orphanedVillageMarkers.length > 0 && (
+            <ToggleButton
+              isActive={showOrphanedVillages}
+              onClick={toggleShowOrphanedVillages}
+              title="Show/hide orphaned village markers"
+            >
+              Orphaned ({orphanedVillageMarkers.length})
             </ToggleButton>
           )}
           

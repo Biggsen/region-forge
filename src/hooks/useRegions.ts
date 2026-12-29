@@ -9,6 +9,7 @@ import { saveRegions, loadRegions, saveSelectedRegion, loadSelectedRegion, migra
 import { applyActivationAssignments, applyClueUpdates, applyStructureAssignments, clearLocationCluesForStructure, regionWithCluesCleared, withAnchorPoint, type ActivationAssignment, type ClueUpdate, type StructureAssignment } from '../utils/ampActivationUtils'
 import { parseVillageCSV, createVillageSubregion, createStructureSubregion, findParentRegion, ANCIENT_CITY_IMPORT_Y, OCEAN_MONUMENT_IMPORT_Y, buildManualStructureSubregion, parseRegionHeartImportRows, parseRegionNerveImportRows, parseRegionSoulImportRows, collectTakenRegionSlugs, subregionRenameRejected } from '../utils/villageUtils'
 import { generateVillageNameByWorldType } from '../utils/nameGenerator'
+import { isStructureTypeAllowed } from '../utils/structureCompatibility'
 
 type ImportVillagesOptions = {
   preserveExistingNames?: boolean
@@ -146,8 +147,8 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
 
   const getRegionYAML = useCallback((regionId: string, includeVillages: boolean = true) => {
     const region = regions.find(r => r.id === regionId)
-    return region ? generateRegionYAML(region, includeVillages) : ''
-  }, [regions])
+    return region ? generateRegionYAML(region, includeVillages, true, true, true, true, dimension) : ''
+  }, [regions, dimension])
 
   const replaceRegions = useCallback((newRegions: Region[]) => {
     setRegions(migrateRegionsForLegacyStructureIds(newRegions))
@@ -392,6 +393,9 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
   }, [regions, dimension])
 
   const importStructuresFromCSV = useCallback((csvContent: string, structureType: StructureType) => {
+    if (!isStructureTypeAllowed(dimension, structureType)) {
+      throw new Error(`Structure type ${structureType} is not available in this dimension`)
+    }
     try {
       const rows = parseVillageCSV(csvContent)
       const results = {
@@ -483,7 +487,7 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
       console.error('Failed to import structures:', error)
       throw new Error(`Failed to parse structure CSV data for ${structureType}`)
     }
-  }, [regions, setStructureTypeVisible])
+  }, [regions, dimension, setStructureTypeVisible])
 
   const importHeartsFromCSV = useCallback((csvContent: string) => {
     const rows = parseRegionHeartImportRows(csvContent)
@@ -586,6 +590,7 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
         name?: string
       }
     ): boolean => {
+      if (!isStructureTypeAllowed(dimension, payload.structureType)) return false
       let added = false
       setRegions(prev => {
         const region = prev.find(r => r.id === regionId)
@@ -608,7 +613,7 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
       })
       return added
     },
-    []
+    [dimension]
   )
 
   const removeSubregionFromRegion = useCallback((regionId: string, subregionId: string) => {

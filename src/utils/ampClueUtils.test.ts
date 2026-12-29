@@ -105,11 +105,28 @@ describe('AMP clue export', () => {
     ])
   })
 
-  it('does not export an AMP whose structure or item is missing', () => {
+  it('exports nether heart clues when a named structure is assigned', () => {
     const result = buildAmpClueExport({
       regions: world(),
       worldName: 'Charidh',
       dimension: 'nether',
+      missingOnly: false
+    })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.document.amps.map(amp => amp.ampType)).toEqual(['heart'])
+    expect(result.document.amps[0]).toMatchObject({
+      regionId: 'alpha',
+      structureId: 'hut-1',
+      structureName: 'Cold Hut'
+    })
+  })
+
+  it('does not export end clues because structures stay unavailable there', () => {
+    const result = buildAmpClueExport({
+      regions: world(),
+      worldName: 'Charidh',
+      dimension: 'end',
       missingOnly: false
     })
     expect(result.ok).toBe(false)

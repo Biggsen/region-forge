@@ -4,6 +4,7 @@ import { getEffectiveMapImage } from './mapStateUtils'
 import { scanBiomes } from './biomeScanner'
 import { generateRegionYAML } from './polygonUtils'
 import { generateSubregionYAML, nameToRegionId, yamlSubregionRegionId } from './villageUtils'
+import { isStructureTypeAllowed } from './structureCompatibility'
 import { ExportSettings, loadExportSettings } from './persistenceUtils'
 import yaml from 'js-yaml'
 import {
@@ -516,6 +517,7 @@ const STRUCTURE_FAMILY_META: Record<StructureType, { label: string; shortLabel: 
   [STRUCTURE_TYPES.OCEAN_RUIN]: { label: 'Ocean Ruins', shortLabel: 'Ocean Ruins', counter: 'ocean_ruins_found' },
   [STRUCTURE_TYPES.OCEAN_MONUMENT]: { label: 'Ocean Monuments', shortLabel: 'Monuments', counter: 'ocean_monuments_found' },
   [STRUCTURE_TYPES.RUINED_PORTAL]: { label: 'Ruined Portals', shortLabel: 'Portals', counter: 'ruined_portals_found' },
+  [STRUCTURE_TYPES.BASTION_REMNANT]: { label: 'Bastion Remnants', shortLabel: 'Bastions', counter: 'bastions_found' },
 }
 
 function pickStructureFamilies(usedTypes: Set<StructureType>): Record<string, { label: string; shortLabel: string; counter: string }> {
@@ -753,9 +755,9 @@ export function buildRegionsMetaRoot(params: BuildRegionsMetaParams): Record<str
       metaRegions.push(soulRow)
     }
 
-    if ((includeVillages || includeStructures) && dim !== 'nether' && region.subregions) {
+    if ((includeVillages || includeStructures) && region.subregions) {
       for (const sub of region.subregions) {
-        if (sub.type === 'village' && includeVillages) {
+        if (sub.type === 'village' && includeVillages && dim !== 'nether') {
           const villageRow: RegionsMetaRegionRow = {
             id: toRegionId(sub.name),
             world: dim,
@@ -766,7 +768,12 @@ export function buildRegionsMetaRoot(params: BuildRegionsMetaParams): Record<str
           if (villageCoords) villageRow.coords = villageCoords
           metaRegions.push(villageRow)
         }
-        if (sub.type === 'structure' && includeStructures && sub.structureType) {
+        if (
+          sub.type === 'structure' &&
+          includeStructures &&
+          sub.structureType &&
+          isStructureTypeAllowed(dim, sub.structureType)
+        ) {
           usedStructureTypes.add(sub.structureType)
           const structureRow: RegionsMetaRegionRow = {
             id: yamlSubregionRegionId(sub),
