@@ -1,6 +1,6 @@
 import { Subregion, Region, StructureType, STRUCTURE_TYPES } from '../types'
 import { isPointInPolygon } from './polygonUtils'
-import { generateVillageNameByWorldType, generateJunglePyramidName, generateIglooName, generateDesertPyramidName, generateDesertWellName, generatePillagerOutpostName, generateAncientCityName, generateTrailRuinsName, generateBuriedTreasureName, generateWoodlandMansionName, generateSwampHutName, generateShipwreckName, generateOceanRuinName, generateOceanMonumentName, generateRuinedPortalName, generateBastionRemnantName } from './nameGenerator'
+import { generateVillageNameByWorldType, generateJunglePyramidName, generateIglooName, generateDesertPyramidName, generateDesertWellName, generatePillagerOutpostName, generateAncientCityName, generateTrailRuinsName, generateBuriedTreasureName, generateWoodlandMansionName, generateSwampHutName, generateShipwreckName, generateOceanRuinName, generateOceanMonumentName, generateRuinedPortalName, generateBastionRemnantName, extractBastionPiglinName } from './nameGenerator'
 import { isStructureTypeAllowed } from './structureCompatibility'
 import { isPolygonalStructure } from './structureBoundary'
 
@@ -607,10 +607,16 @@ export function createStructureSubregion(
   index: number,
   structureType: StructureType,
   parentRegionId?: string,
-  takenSlugs: Set<string> = new Set()
+  takenSlugs: Set<string> = new Set(),
+  usedPiglinNames: Set<string> = new Set()
 ): Subregion {
-  const generateName = STRUCTURE_NAME_GENERATORS[structureType]
+  const generateName =
+    structureType === STRUCTURE_TYPES.BASTION_REMNANT
+      ? () => generateBastionRemnantName(usedPiglinNames)
+      : STRUCTURE_NAME_GENERATORS[structureType]
   const allocated = allocateUniqueDisplayName(generateName, takenSlugs)
+  const piglinName = extractBastionPiglinName(allocated.name)
+  if (piglinName) usedPiglinNames.add(piglinName)
   const y =
     structureType === STRUCTURE_TYPES.ANCIENT_CITY
       ? ANCIENT_CITY_IMPORT_Y
@@ -665,6 +671,7 @@ export function buildManualStructureSubregion(options: {
   y: number
   parentRegionId: string
   takenSlugs: Set<string>
+  usedPiglinNames?: Set<string>
   subregionId: string
   name?: string
 }): Subregion {
@@ -675,11 +682,22 @@ export function buildManualStructureSubregion(options: {
     details: '',
     type: options.structureType,
   }
-  const sub = createStructureSubregion(row, 0, options.structureType, options.parentRegionId, options.takenSlugs)
+  const sub = createStructureSubregion(
+    row,
+    0,
+    options.structureType,
+    options.parentRegionId,
+    options.takenSlugs,
+    options.usedPiglinNames
+  )
   const typedName = options.name?.trim()
   if (!typedName) return { ...sub, id: options.subregionId }
   options.takenSlugs.delete(nameToRegionId(sub.name))
+  const generatedPiglin = extractBastionPiglinName(sub.name)
+  if (generatedPiglin) options.usedPiglinNames?.delete(generatedPiglin)
   const unique = uniqueSubregionDisplayNameAmong(typedName, options.takenSlugs)
+  const typedPiglin = extractBastionPiglinName(unique.name)
+  if (typedPiglin) options.usedPiglinNames?.add(typedPiglin)
   const next: Subregion = {
     ...sub,
     id: options.subregionId,
@@ -731,6 +749,21 @@ export function collectTakenRegionSlugs(regions: Region[], exclude?: TakenRegion
     }
   }
   return taken
+}
+
+/** Piglin names already used by bastion remnant titles in the project. */
+export function collectUsedBastionPiglinNames(regions: Region[], exclude?: TakenRegionSlugExclude): Set<string> {
+  const used = new Set<string>()
+  for (const region of regions) {
+    for (const sub of region.subregions ?? []) {
+      if (sub.type !== 'structure' || sub.structureType !== STRUCTURE_TYPES.BASTION_REMNANT) continue
+      if (exclude?.structureType && sub.structureType === exclude.structureType) continue
+      if (exclude?.subregionId && sub.id === exclude.subregionId) continue
+      const piglin = extractBastionPiglinName(sub.name)
+      if (piglin) used.add(piglin)
+    }
+  }
+  return used
 }
 
 export type DuplicateRegionIdMember = {

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { getJunglePyramidCuboid, getIglooCuboid, getTrailRuinsCuboid, getBuriedTreasureCuboid, getBastionRemnantCuboid, generateSubregionYAML, nameToRegionId, parseVillageCSV, createStructureSubregion, buildManualStructureSubregion, ANCIENT_CITY_IMPORT_Y, OCEAN_MONUMENT_IMPORT_Y, buildRegionHeartsVillageFormatCSV, buildRegionNervesVillageFormatCSV, buildRegionSoulsVillageFormatCSV, REGION_HEART_CSV_STRUCTURE, REGION_NERVE_CSV_STRUCTURE, REGION_SOUL_CSV_STRUCTURE, parseRegionHeartImportRows, parseRegionNerveImportRows, parseRegionSoulImportRows, allocateUniqueDisplayName, collectTakenRegionSlugs, findDuplicateRegionIds, subregionRenameRejected } from './villageUtils'
+import { getJunglePyramidCuboid, getIglooCuboid, getTrailRuinsCuboid, getBuriedTreasureCuboid, getBastionRemnantCuboid, generateSubregionYAML, nameToRegionId, parseVillageCSV, createStructureSubregion, buildManualStructureSubregion, ANCIENT_CITY_IMPORT_Y, OCEAN_MONUMENT_IMPORT_Y, buildRegionHeartsVillageFormatCSV, buildRegionNervesVillageFormatCSV, buildRegionSoulsVillageFormatCSV, REGION_HEART_CSV_STRUCTURE, REGION_NERVE_CSV_STRUCTURE, REGION_SOUL_CSV_STRUCTURE, parseRegionHeartImportRows, parseRegionNerveImportRows, parseRegionSoulImportRows, allocateUniqueDisplayName, collectTakenRegionSlugs, collectUsedBastionPiglinNames, findDuplicateRegionIds, subregionRenameRejected } from './villageUtils'
+import { extractBastionPiglinName } from './nameGenerator'
 import { STRUCTURE_TYPES } from '../types'
 
 describe('getIglooCuboid', () => {
@@ -342,6 +343,22 @@ describe('createStructureSubregion', () => {
     expect(sub.y).toBe(OCEAN_MONUMENT_IMPORT_Y)
     expect(sub.y).toBe(48)
   })
+
+  it('does not reuse a bastion piglin name already reserved in the import set', () => {
+    const takenSlugs = new Set<string>()
+    const usedPiglinNames = new Set(['Throkk'])
+    for (let i = 0; i < 40; i++) {
+      const sub = createStructureSubregion(
+        { x: i, z: i, details: 'bridge', type: 'bastion_remnant' },
+        i,
+        STRUCTURE_TYPES.BASTION_REMNANT,
+        'region-a',
+        takenSlugs,
+        usedPiglinNames
+      )
+      expect(extractBastionPiglinName(sub.name)).not.toBe('Throkk')
+    }
+  })
 })
 
 describe('buildManualStructureSubregion', () => {
@@ -481,6 +498,40 @@ describe('collectTakenRegionSlugs', () => {
     expect(taken.has('heart_of_mossbound')).toBe(true)
     expect(taken.has('nerve_of_mossbound')).toBe(true)
     expect(taken.has('soul_of_mossbound')).toBe(true)
+  })
+})
+
+describe('collectUsedBastionPiglinNames', () => {
+  it('collects piglin names from existing bastions and can ignore a replaced type', () => {
+    const regions = [
+      {
+        id: 'r1',
+        name: 'Nether Hold',
+        points: [{ x: 0, z: 0 }, { x: 10, z: 0 }, { x: 0, z: 10 }],
+        subregions: [
+          {
+            id: 'b1',
+            name: "Throkk's Chambers",
+            x: 1,
+            z: 2,
+            radius: 64,
+            type: 'structure' as const,
+            structureType: STRUCTURE_TYPES.BASTION_REMNANT
+          },
+          {
+            id: 'b2',
+            name: 'Ashhold',
+            x: 3,
+            z: 4,
+            radius: 64,
+            type: 'structure' as const,
+            structureType: STRUCTURE_TYPES.BASTION_REMNANT
+          }
+        ]
+      }
+    ]
+    expect([...collectUsedBastionPiglinNames(regions)]).toEqual(['Throkk'])
+    expect(collectUsedBastionPiglinNames(regions, { structureType: STRUCTURE_TYPES.BASTION_REMNANT }).size).toBe(0)
   })
 })
 

@@ -1432,7 +1432,32 @@ const BASTION_PREFIXES_BY_LENGTH = [...BASTION_PREFIXES].sort((a, b) => b.length
 
 type BastionWeightedPattern = {
   weight: number
-  build: () => string
+  usesPiglinName?: boolean
+  build: (usedPiglinNames?: ReadonlySet<string>) => string
+}
+
+function unusedBastionPiglinNames(usedPiglinNames?: ReadonlySet<string>): string[] {
+  if (!usedPiglinNames || usedPiglinNames.size === 0) return [...BASTION_PIGLIN_NAMES]
+  return BASTION_PIGLIN_NAMES.filter(name => !usedPiglinNames.has(name))
+}
+
+function pickUnusedBastionPiglinName(usedPiglinNames?: ReadonlySet<string>): string | null {
+  const available = unusedBastionPiglinNames(usedPiglinNames)
+  return available.length > 0 ? pick(available) : null
+}
+
+/** Piglin personal name inside a generated bastion title, if the title uses one. */
+export function extractBastionPiglinName(name: string): string | null {
+  const trimmed = name.trim()
+  const possessiveMatch = trimmed.match(/^(.+)'s /)
+  if (possessiveMatch && BASTION_PIGLIN_SET.has(possessiveMatch[1])) return possessiveMatch[1]
+
+  const ofMatch = trimmed.match(/ of ([A-Za-z]+)$/)
+  if (ofMatch && BASTION_PIGLIN_SET.has(ofMatch[1])) return ofMatch[1]
+
+  const first = trimmed.split(' ')[0]
+  if (first && BASTION_PIGLIN_SET.has(first)) return first
+  return null
 }
 
 function bastionCompound(prefix: string, suffix: string): string {
@@ -1490,8 +1515,22 @@ const bastionRemnantPatterns: BastionWeightedPattern[] = [
       return 'Cindermaw Citadel'
     }
   },
-  { weight: 15, build: () => `${pick(BASTION_PIGLIN_NAMES)}'s ${pick(BASTION_NOUNS)}` },
-  { weight: 15, build: () => `${pick(BASTION_NOUNS)} of ${pick(BASTION_PIGLIN_NAMES)}` },
+  {
+    weight: 15,
+    usesPiglinName: true,
+    build: usedPiglinNames => {
+      const piglin = pickUnusedBastionPiglinName(usedPiglinNames)
+      return piglin ? `${piglin}'s ${pick(BASTION_NOUNS)}` : 'Ashhold'
+    }
+  },
+  {
+    weight: 15,
+    usesPiglinName: true,
+    build: usedPiglinNames => {
+      const piglin = pickUnusedBastionPiglinName(usedPiglinNames)
+      return piglin ? `${pick(BASTION_NOUNS)} of ${piglin}` : 'Ashhold'
+    }
+  },
   {
     weight: 10,
     build: () => {
@@ -1503,7 +1542,14 @@ const bastionRemnantPatterns: BastionWeightedPattern[] = [
       return 'The Forsaken Vault'
     }
   },
-  { weight: 10, build: () => `${pick(BASTION_PIGLIN_NAMES)} ${pick(BASTION_NOUNS)}` },
+  {
+    weight: 10,
+    usesPiglinName: true,
+    build: usedPiglinNames => {
+      const piglin = pickUnusedBastionPiglinName(usedPiglinNames)
+      return piglin ? `${piglin} ${pick(BASTION_NOUNS)}` : 'Ashhold'
+    }
+  },
   {
     weight: 5,
     build: () => {
@@ -1519,31 +1565,43 @@ const bastionRemnantPatterns: BastionWeightedPattern[] = [
   }
 ]
 
-const BASTION_PATTERN_WEIGHT_TOTAL = bastionRemnantPatterns.reduce((sum, pattern) => sum + pattern.weight, 0)
-
-function pickBastionRemnantPattern(): BastionWeightedPattern {
-  let roll = Math.random() * BASTION_PATTERN_WEIGHT_TOTAL
-  for (const pattern of bastionRemnantPatterns) {
+function pickBastionRemnantPattern(usedPiglinNames?: ReadonlySet<string>): BastionWeightedPattern {
+  const piglinAvailable = unusedBastionPiglinNames(usedPiglinNames).length > 0
+  const patterns = piglinAvailable
+    ? bastionRemnantPatterns
+    : bastionRemnantPatterns.filter(pattern => !pattern.usesPiglinName)
+  const weightTotal = patterns.reduce((sum, pattern) => sum + pattern.weight, 0)
+  let roll = Math.random() * weightTotal
+  for (const pattern of patterns) {
     roll -= pattern.weight
     if (roll < 0) return pattern
   }
-  return bastionRemnantPatterns[0]
+  return patterns[0]
 }
 
-export function generateBastionRemnantName(): string {
+export function generateBastionRemnantName(usedPiglinNames?: ReadonlySet<string>): string {
   for (let i = 0; i < 40; i++) {
-    const name = pickBastionRemnantPattern().build()
-    if (isValidBastionRemnantName(name)) return name
+    const name = pickBastionRemnantPattern(usedPiglinNames).build(usedPiglinNames)
+    if (!isValidBastionRemnantName(name)) continue
+    const piglin = extractBastionPiglinName(name)
+    if (piglin && usedPiglinNames?.has(piglin)) continue
+    return name
   }
   return 'Ashhold'
 }
 
 export function generateBastionRemnantNames(count: number): string[] {
   const results = new Set<string>()
+  const usedPiglinNames = new Set<string>()
   const maxAttempts = count * 50
   let attempts = 0
   while (results.size < count && attempts < maxAttempts) {
-    results.add(generateBastionRemnantName())
+    const name = generateBastionRemnantName(usedPiglinNames)
+    if (!results.has(name)) {
+      results.add(name)
+      const piglin = extractBastionPiglinName(name)
+      if (piglin) usedPiglinNames.add(piglin)
+    }
     attempts++
   }
   return Array.from(results)

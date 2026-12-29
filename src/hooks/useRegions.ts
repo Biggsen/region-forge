@@ -7,7 +7,7 @@ import { useRegionDrawing } from './useRegionDrawing'
 import { generateId, generateRegionYAML, moveRegionPoints, calculateRegionCenter, warpRegionPoints, resizeRegionPoints, doublePolygonVertices, halvePolygonVertices, simplifyPolygonVertices, splitPolygon, findClosestPointOnPolygonEdge } from '../utils/polygonUtils'
 import { saveRegions, loadRegions, saveSelectedRegion, loadSelectedRegion, migrateRegionsForLegacyStructureIds } from '../utils/persistenceUtils'
 import { applyActivationAssignments, applyClueUpdates, applyStructureAssignments, clearLocationCluesForStructure, regionWithCluesCleared, withAnchorPoint, type ActivationAssignment, type ClueUpdate, type StructureAssignment } from '../utils/ampActivationUtils'
-import { parseVillageCSV, createVillageSubregion, createStructureSubregion, findParentRegion, ANCIENT_CITY_IMPORT_Y, OCEAN_MONUMENT_IMPORT_Y, buildManualStructureSubregion, parseRegionHeartImportRows, parseRegionNerveImportRows, parseRegionSoulImportRows, collectTakenRegionSlugs, subregionRenameRejected } from '../utils/villageUtils'
+import { parseVillageCSV, createVillageSubregion, createStructureSubregion, findParentRegion, ANCIENT_CITY_IMPORT_Y, OCEAN_MONUMENT_IMPORT_Y, buildManualStructureSubregion, parseRegionHeartImportRows, parseRegionNerveImportRows, parseRegionSoulImportRows, collectTakenRegionSlugs, collectUsedBastionPiglinNames, subregionRenameRejected } from '../utils/villageUtils'
 import { parseStructureCSV } from '../utils/structureCsv'
 import { applyStructureLocatorUpdate, validateStructureBoundary } from '../utils/structureBoundary'
 import { generateVillageNameByWorldType } from '../utils/nameGenerator'
@@ -440,6 +440,7 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
         if (!confirmed) return { ...results, cancelled: true }
       }
       const takenSlugs = collectTakenRegionSlugs(regions, { structureType })
+      const usedPiglinNames = collectUsedBastionPiglinNames(regions, { structureType })
 
       setRegions(prev => {
         const stripped = prev.map(region => ({
@@ -454,7 +455,7 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
       rows.forEach((row, index) => {
         const parentRegion = findParentRegion(row, regions)
         if (parentRegion) {
-          const subregion = createStructureSubregion(row, index, structureType, parentRegion.id, takenSlugs)
+          const subregion = createStructureSubregion(row, index, structureType, parentRegion.id, takenSlugs, usedPiglinNames)
           if (subregion.nameNeedsReview) {
             results.suffixed.push({
               name: subregion.name,
@@ -602,6 +603,7 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
         if (!region) return prev
         added = true
         const takenSlugs = collectTakenRegionSlugs(prev)
+        const usedPiglinNames = collectUsedBastionPiglinNames(prev)
         const sub = buildManualStructureSubregion({
           structureType: payload.structureType,
           x: payload.x,
@@ -609,6 +611,7 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
           y: payload.y,
           parentRegionId: regionId,
           takenSlugs,
+          usedPiglinNames,
           subregionId: `structure_${payload.structureType}_${generateId()}`,
           name: payload.name,
         })

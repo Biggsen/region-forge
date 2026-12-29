@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { generateBastionRemnantName, generateBastionRemnantNames, isValidBastionRemnantName } from './nameGenerator'
+import { extractBastionPiglinName, generateBastionRemnantName, generateBastionRemnantNames, isValidBastionRemnantName } from './nameGenerator'
 
 describe('generateBastionRemnantName / generateBastionRemnantNames', () => {
   it('returns 80 unique names that stay inside the sample pools', () => {
@@ -36,6 +36,27 @@ describe('generateBastionRemnantName / generateBastionRemnantNames', () => {
   it('generateBastionRemnantName always matches a pool pattern', () => {
     for (let i = 0; i < 80; i++) {
       expect(isValidBastionRemnantName(generateBastionRemnantName())).toBe(true)
+    }
+  })
+
+  it('extracts piglin names from the three personal-name patterns', () => {
+    expect(extractBastionPiglinName("Throkk's Chambers")).toBe('Throkk')
+    expect(extractBastionPiglinName('Halls of Vargash')).toBe('Vargash')
+    expect(extractBastionPiglinName('Thurgan Bastion')).toBe('Thurgan')
+    expect(extractBastionPiglinName('Ashhold')).toBeNull()
+    expect(extractBastionPiglinName('Keep of the Bloodfang Clan')).toBeNull()
+  })
+
+  it('uses each piglin name at most once in a generated batch', () => {
+    const names = generateBastionRemnantNames(80)
+    const piglinNames = names.map(extractBastionPiglinName).filter((name): name is string => name !== null)
+    expect(new Set(piglinNames).size).toBe(piglinNames.length)
+  })
+
+  it('does not reuse a piglin name that is already taken', () => {
+    const used = new Set(['Throkk'])
+    for (let i = 0; i < 80; i++) {
+      expect(extractBastionPiglinName(generateBastionRemnantName(used))).not.toBe('Throkk')
     }
   })
 })
