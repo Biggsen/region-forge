@@ -43,6 +43,7 @@ const STRUCTURE_MARKER_STYLE: Record<StructureType, { fillSelected: string; fill
   [STRUCTURE_TYPES.OCEAN_RUIN]: { fillSelected: 'rgba(100, 160, 200, 1)', fillUnselected: 'rgba(100, 160, 200, 0.85)' },
   [STRUCTURE_TYPES.OCEAN_MONUMENT]: { fillSelected: 'rgba(32, 148, 136, 1)', fillUnselected: 'rgba(32, 148, 136, 0.85)' },
   [STRUCTURE_TYPES.RUINED_PORTAL]: { fillSelected: 'rgba(170, 90, 220, 1)', fillUnselected: 'rgba(170, 90, 220, 0.85)' },
+  [STRUCTURE_TYPES.RUINED_PORTAL_NETHER]: { fillSelected: 'rgba(196, 72, 168, 1)', fillUnselected: 'rgba(196, 72, 168, 0.85)' },
   [STRUCTURE_TYPES.BASTION_REMNANT]: { fillSelected: 'rgba(212, 168, 64, 1)', fillUnselected: 'rgba(212, 168, 64, 0.85)' },
   [STRUCTURE_TYPES.FORTRESS]: { fillSelected: 'rgba(140, 50, 45, 1)', fillUnselected: 'rgba(140, 50, 45, 0.85)' },
 }

@@ -335,6 +335,7 @@ const STRUCTURE_NAME_GENERATORS: Record<StructureType, () => string> = {
   [STRUCTURE_TYPES.OCEAN_RUIN]: generateOceanRuinName,
   [STRUCTURE_TYPES.OCEAN_MONUMENT]: generateOceanMonumentName,
   [STRUCTURE_TYPES.RUINED_PORTAL]: generateRuinedPortalName,
+  [STRUCTURE_TYPES.RUINED_PORTAL_NETHER]: generateRuinedPortalName,
   [STRUCTURE_TYPES.BASTION_REMNANT]: generateBastionRemnantName,
   [STRUCTURE_TYPES.FORTRESS]: generateNetherFortressName,
 }
@@ -943,7 +944,10 @@ export function generateSubregionYAML(subregion: Subregion, parentRegionName: st
   const isShipwreck = isStructure && subregion.structureType === STRUCTURE_TYPES.SHIPWRECK
   const isOceanRuin = isStructure && subregion.structureType === STRUCTURE_TYPES.OCEAN_RUIN
   const isOceanMonument = isStructure && subregion.structureType === STRUCTURE_TYPES.OCEAN_MONUMENT
-  const isRuinedPortal = isStructure && subregion.structureType === STRUCTURE_TYPES.RUINED_PORTAL
+  const isRuinedPortal = isStructure && (
+    subregion.structureType === STRUCTURE_TYPES.RUINED_PORTAL ||
+    subregion.structureType === STRUCTURE_TYPES.RUINED_PORTAL_NETHER
+  )
   const isBastionRemnant = isStructure && subregion.structureType === STRUCTURE_TYPES.BASTION_REMNANT
   const isFortress = isStructure && subregion.structureType === STRUCTURE_TYPES.FORTRESS
 

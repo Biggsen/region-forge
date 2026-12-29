@@ -5,6 +5,7 @@ import { parseStructureCSV } from './structureCsv'
 
 const fixturePath = resolve(dirname(fileURLToPath(import.meta.url)), '../test/fixtures/bastion_remnants.csv')
 const fortressFixturePath = resolve(dirname(fileURLToPath(import.meta.url)), '../test/fixtures/fortresses.csv')
+const netherPortalFixturePath = resolve(dirname(fileURLToPath(import.meta.url)), '../test/fixtures/ruined_portals_nether.csv')
 
 describe('parseStructureCSV', () => {
   it('parses the legacy cuboid header without a y column', () => {
@@ -23,6 +24,21 @@ describe('parseStructureCSV', () => {
 1;bastion_remnant;-704;64;-608;bridge
 `)
     expect(result.rows[0]).toMatchObject({ x: -704, y: 64, z: -608, details: 'bridge' })
+  })
+
+  it('keeps cuboid details intact and ignores trailing netherrack columns', () => {
+    const result = parseStructureCSV(`seed;structure;x;y;z;details;netherrack_x;netherrack_y;netherrack_z
+1094103210;ruined_portal_nether;-452;68;-590;nether:ruined_portal_5;-460;60;-598
+`)
+    expect(result.rejected).toHaveLength(0)
+    expect(result.rows[0]).toMatchObject({
+      x: -452,
+      y: 68,
+      z: -590,
+      details: 'nether:ruined_portal_5',
+      type: 'ruined_portal_nether'
+    })
+    expect(result.rows[0].boundaryPoints).toBeUndefined()
   })
 
   it('parses polygonal rows and empty locator y', () => {
@@ -74,5 +90,19 @@ describe('parseStructureCSV', () => {
     expect(result.rows.every(row => row.type === 'fortress' && row.boundaryPoints && row.boundaryPoints.length >= 3)).toBe(true)
     expect(result.rows[0]).toMatchObject({ x: -704, z: -608, details: 'size=12', boundaryMinY: 28, boundaryMaxY: 70 })
     expect(result.rows[0].y).toBeUndefined()
+  })
+
+  it('parses the Nether ruined portal fixture as cuboid rows', () => {
+    const csv = readFileSync(netherPortalFixturePath, 'utf8')
+    const result = parseStructureCSV(csv)
+    expect(result.rejected).toHaveLength(0)
+    expect(result.rows).toHaveLength(8)
+    expect(result.rows.every(row => row.type === 'ruined_portal_nether' && row.y !== undefined && row.boundaryPoints === undefined)).toBe(true)
+    expect(result.rows[0]).toMatchObject({
+      x: -452,
+      y: 68,
+      z: -590,
+      details: 'nether:ruined_portal_5'
+    })
   })
 })

@@ -34,6 +34,8 @@ Existing imports without a `y` column still work.
 seed;structure;x;y;z;details
 ```
 
+Ruined portal exports may append `netherrack_x`, `netherrack_y`, and `netherrack_z` after `details`. Those columns are ignored. Nether ruined portal rows use `structure=ruined_portal_nether` and stay cuboid.
+
 ### 2.3 Polygonal
 
 ```
@@ -51,7 +53,7 @@ A header that contains only some of `minY`, `maxY`, and `vertices` is invalid.
 | Column | Required | Description |
 |--------|----------|-------------|
 | `seed` | Yes | World seed. Region Forge does not use it for placement. |
-| `structure` | Yes | Structure family, for example `bastion_remnant` or `fortress`. The import button still selects the family. |
+| `structure` | Yes | Structure family, for example `bastion_remnant`, `fortress`, or `ruined_portal_nether`. The import button still selects the family. |
 | `x` | Yes | Locator X. Parent region, marker, ping, teleport, and `regions-meta.yml` coords use this. |
 | `y` | No | Locator Y / teleport height. Empty is allowed. Cuboid WorldGuard export still requires a locator `y`. |
 | `z` | Yes | Locator Z. |

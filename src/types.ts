@@ -15,6 +15,7 @@ export const STRUCTURE_TYPES = {
   OCEAN_RUIN: 'ocean_ruin',
   OCEAN_MONUMENT: 'ocean_monument',
   RUINED_PORTAL: 'ruined_portal',
+  RUINED_PORTAL_NETHER: 'ruined_portal_nether',
   BASTION_REMNANT: 'bastion_remnant',
   FORTRESS: 'fortress',
 } as const

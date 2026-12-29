@@ -969,6 +969,17 @@ describe('generateSubregionYAML', () => {
       y: 64
     }, 'MyRegion', 'overworld')
     expect(fortressOnOverworld).toBeNull()
+    const netherPortalOnOverworld = generateSubregionYAML({
+      id: 'nrp2',
+      name: 'Cinder Gate',
+      x: 100,
+      z: -50,
+      radius: 64,
+      type: 'structure',
+      structureType: STRUCTURE_TYPES.RUINED_PORTAL_NETHER,
+      y: 64
+    }, 'MyRegion', 'overworld')
+    expect(netherPortalOnOverworld).toBeNull()
   })
 
   it('returns poly2d YAML for a polygonal fortress without locator y', () => {
@@ -1031,6 +1042,23 @@ describe('generateSubregionYAML', () => {
     expect(yaml).toContain('  twilight_rift:')
     expect(yaml).toContain('min: {x: 92, y: 64, z: -58}')
     expect(yaml).toContain('max: {x: 108, y: 80, z: -42}')
+  })
+
+  it('returns nether ruined portal cuboid YAML and clamps nether Y to 0–126', () => {
+    const yaml = generateSubregionYAML({
+      id: 'nrp1',
+      name: 'Cinder Gate',
+      x: 100,
+      z: -50,
+      radius: 64,
+      type: 'structure',
+      structureType: STRUCTURE_TYPES.RUINED_PORTAL_NETHER,
+      y: 122
+    }, 'MyRegion', 'nether')
+    expect(yaml).not.toBeNull()
+    expect(yaml).toContain('  cinder_gate:')
+    expect(yaml).toContain('min: {x: 92, y: 116, z: -58}')
+    expect(yaml).toContain('max: {x: 108, y: 126, z: -42}')
   })
 
   it('drops apostrophes in YAML region key for buried treasure', () => {

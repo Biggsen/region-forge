@@ -451,7 +451,7 @@ describe('buildRegionsMetaRoot', () => {
     expect(rows.some(row => row.kind === 'soul' || row.id.startsWith('soul_of_'))).toBe(false)
   })
 
-  it('exports nether bastion and fortress structure rows and families, omits villages and incompatible types', () => {
+  it('exports nether bastion, fortress, and ruined portal structure rows and families, omits villages and incompatible types', () => {
     const root = buildRegionsMetaRoot({
       ...baseParams,
       dimension: 'nether',
@@ -499,6 +499,16 @@ describe('buildRegionsMetaRoot', () => {
               type: 'structure',
               structureType: STRUCTURE_TYPES.RUINED_PORTAL,
             },
+            {
+              id: 'nrp1',
+              name: 'Cinder Gate',
+              x: 50,
+              z: 54,
+              y: 68,
+              radius: 64,
+              type: 'structure',
+              structureType: STRUCTURE_TYPES.RUINED_PORTAL_NETHER,
+            },
           ],
         }),
       ],
@@ -517,9 +527,15 @@ describe('buildRegionsMetaRoot', () => {
       kind: 'structure',
       structureType: 'fortress',
     })
+    expect(rows.find(row => row.id === 'cinder_gate')).toMatchObject({
+      world: 'nether',
+      kind: 'structure',
+      structureType: 'ruined_portal_nether',
+    })
     expect(root!.structureFamilies).toEqual({
       bastion_remnant: { label: 'Bastion Remnants', shortLabel: 'Bastions', counter: 'bastions_found' },
       fortress: { label: 'Nether Fortresses', shortLabel: 'Fortresses', counter: 'fortresses_found' },
+      ruined_portal_nether: { label: 'Nether Ruined Portals', shortLabel: 'Nether Portals', counter: 'nether_ruined_portals_found' },
     })
     expect(rows.find(row => row.id === 'heart_of_dradacliff')?.activationStructure).toBe('gilded_keep')
   })

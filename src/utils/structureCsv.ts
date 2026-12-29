@@ -55,7 +55,7 @@ function cell(parts: string[], index: number | undefined): string {
 
 function detailsFromRow(parts: string[], detailsIndex: number, polygonalHeader: boolean): string {
   if (!polygonalHeader) {
-    return parts.slice(detailsIndex).join(';')
+    return cell(parts, detailsIndex)
   }
   return parts.slice(detailsIndex, Math.max(detailsIndex, parts.length - 3)).join(';')
 }
