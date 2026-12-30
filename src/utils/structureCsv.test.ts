@@ -7,6 +7,7 @@ const fixturePath = resolve(dirname(fileURLToPath(import.meta.url)), '../test/fi
 const fortressFixturePath = resolve(dirname(fileURLToPath(import.meta.url)), '../test/fixtures/fortresses.csv')
 const netherPortalFixturePath = resolve(dirname(fileURLToPath(import.meta.url)), '../test/fixtures/ruined_portals_nether.csv')
 const strongholdFixturePath = resolve(dirname(fileURLToPath(import.meta.url)), '../test/fixtures/strongholds.csv')
+const trialChamberFixturePath = resolve(dirname(fileURLToPath(import.meta.url)), '../test/fixtures/trial_chambers.csv')
 
 describe('parseStructureCSV', () => {
   it('parses the legacy cuboid header without a y column', () => {
@@ -110,6 +111,27 @@ describe('parseStructureCSV', () => {
     expect(result.rejected).toHaveLength(0)
     expect(result.rows).toHaveLength(1)
     expect(result.rows[0]).toMatchObject({ x: -1516, z: 372, details: '', type: 'stronghold' })
+    expect(result.rows[0].y).toBeUndefined()
+    expect(result.rows[0].boundaryPoints).toBeUndefined()
+  })
+
+  it('parses the Trial Chamber fixture as polygonal rows', () => {
+    const csv = readFileSync(trialChamberFixturePath, 'utf8')
+    const result = parseStructureCSV(csv)
+    expect(result.rejected).toHaveLength(0)
+    expect(result.rows).toHaveLength(3)
+    expect(result.rows.every(row => row.type === 'trial_chambers' && row.boundaryPoints && row.boundaryPoints.length >= 3)).toBe(true)
+    expect(result.rows[0]).toMatchObject({ x: -1516, z: 372, boundaryMinY: -34, boundaryMaxY: -6 })
+    expect(result.rows[0].y).toBeUndefined()
+  })
+
+  it('parses a locator-only trial chamber row with no y', () => {
+    const result = parseStructureCSV(`seed;structure;x;z;details
+1094103210;trial_chambers;-1516;372;
+`)
+    expect(result.rejected).toHaveLength(0)
+    expect(result.rows).toHaveLength(1)
+    expect(result.rows[0]).toMatchObject({ x: -1516, z: 372, details: '', type: 'trial_chambers' })
     expect(result.rows[0].y).toBeUndefined()
     expect(result.rows[0].boundaryPoints).toBeUndefined()
   })

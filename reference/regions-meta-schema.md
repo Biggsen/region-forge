@@ -98,6 +98,7 @@ When `kind` is `nerve` or `soul`, **`discover.method` should be `on_enter`** (sa
 | `bastion_remnant` | Bastion Remnants |
 | `fortress`        | Nether Fortresses |
 | `stronghold`      | Strongholds |
+| `trial_chambers`  | Trial Chambers |
 
 ### 3.3 `discover` Object
 
@@ -618,6 +619,7 @@ The version column is the documentation revision. It is separate from the YAML `
 | 3.4    | Canonical `structureType` includes **`fortress`**. Counter **`fortresses_found`**. Format integer stays `1`. |
 | 3.5    | Canonical `structureType` includes **`ruined_portal_nether`**. Counter **`nether_ruined_portals_found`**. Overworld portals stay **`ruined_portal`**. Format integer stays `1`. |
 | 3.6    | Canonical `structureType` includes **`stronghold`**. Counter **`strongholds_found`**. Format integer stays `1`. |
+| 3.7    | Canonical `structureType` includes **`trial_chambers`**. Counter **`trial_chambers_found`**. Format integer stays `1`. |
 
 ---
 

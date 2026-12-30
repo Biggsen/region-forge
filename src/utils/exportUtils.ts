@@ -623,6 +623,7 @@ const STRUCTURE_FAMILY_META: Record<StructureType, { label: string; shortLabel: 
   [STRUCTURE_TYPES.BASTION_REMNANT]: { label: 'Bastion Remnants', shortLabel: 'Bastions', counter: 'bastions_found' },
   [STRUCTURE_TYPES.FORTRESS]: { label: 'Nether Fortresses', shortLabel: 'Fortresses', counter: 'fortresses_found' },
   [STRUCTURE_TYPES.STRONGHOLD]: { label: 'Strongholds', shortLabel: 'Strongholds', counter: 'strongholds_found' },
+  [STRUCTURE_TYPES.TRIAL_CHAMBERS]: { label: 'Trial Chambers', shortLabel: 'Trial Chambers', counter: 'trial_chambers_found' },
 }
 
 function pickStructureFamilies(usedTypes: Set<StructureType>): Record<string, { label: string; shortLabel: string; counter: string }> {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { getJunglePyramidCuboid, getIglooCuboid, getTrailRuinsCuboid, getBuriedTreasureCuboid, getBastionRemnantCuboid, getFortressCuboid, getStrongholdCuboid, generateSubregionYAML, nameToRegionId, parseVillageCSV, createStructureSubregion, buildManualStructureSubregion, ANCIENT_CITY_IMPORT_Y, OCEAN_MONUMENT_IMPORT_Y, buildRegionHeartsVillageFormatCSV, buildRegionNervesVillageFormatCSV, buildRegionSoulsVillageFormatCSV, REGION_HEART_CSV_STRUCTURE, REGION_NERVE_CSV_STRUCTURE, REGION_SOUL_CSV_STRUCTURE, parseRegionHeartImportRows, parseRegionNerveImportRows, parseRegionSoulImportRows, allocateUniqueDisplayName, collectTakenRegionSlugs, collectUsedBastionPiglinNames, findDuplicateRegionIds, subregionRenameRejected } from './villageUtils'
+import { getJunglePyramidCuboid, getIglooCuboid, getTrailRuinsCuboid, getBuriedTreasureCuboid, getBastionRemnantCuboid, getFortressCuboid, getStrongholdCuboid, getTrialChamberCuboid, generateSubregionYAML, nameToRegionId, parseVillageCSV, createStructureSubregion, buildManualStructureSubregion, ANCIENT_CITY_IMPORT_Y, OCEAN_MONUMENT_IMPORT_Y, buildRegionHeartsVillageFormatCSV, buildRegionNervesVillageFormatCSV, buildRegionSoulsVillageFormatCSV, REGION_HEART_CSV_STRUCTURE, REGION_NERVE_CSV_STRUCTURE, REGION_SOUL_CSV_STRUCTURE, parseRegionHeartImportRows, parseRegionNerveImportRows, parseRegionSoulImportRows, allocateUniqueDisplayName, collectTakenRegionSlugs, collectUsedBastionPiglinNames, findDuplicateRegionIds, subregionRenameRejected } from './villageUtils'
 import { extractBastionPiglinName } from './nameGenerator'
 import { STRUCTURE_TYPES } from '../types'
 
@@ -83,6 +83,20 @@ describe('getStrongholdCuboid', () => {
       maxZ: -2,
       minY: -8,
       maxY: 56
+    })
+  })
+})
+
+describe('getTrialChamberCuboid', () => {
+  it('uses locator with ±64 XZ, y−20 … y+36', () => {
+    const r = getTrialChamberCuboid(100, -50, -30)
+    expect(r).toEqual({
+      minX: 36,
+      maxX: 164,
+      minZ: -114,
+      maxZ: 14,
+      minY: -50,
+      maxY: 6
     })
   })
 })
@@ -1005,6 +1019,17 @@ describe('generateSubregionYAML', () => {
       y: 32
     }, 'MyRegion', 'nether')
     expect(strongholdOnNether).toBeNull()
+    const trialChamberOnNether = generateSubregionYAML({
+      id: 'tc2',
+      name: 'The Unkeyed Door',
+      x: 100,
+      z: -50,
+      radius: 64,
+      type: 'structure',
+      structureType: STRUCTURE_TYPES.TRIAL_CHAMBERS,
+      y: -30
+    }, 'MyRegion', 'nether')
+    expect(trialChamberOnNether).toBeNull()
   })
 
   it('returns poly2d YAML for a polygonal stronghold without locator y', () => {
@@ -1059,6 +1084,62 @@ describe('generateSubregionYAML', () => {
       radius: 64,
       type: 'structure',
       structureType: STRUCTURE_TYPES.STRONGHOLD
+    }, 'MyRegion', 'overworld')
+    expect(yaml).toBeNull()
+  })
+
+  it('returns poly2d YAML for a polygonal trial chamber without locator y', () => {
+    const yaml = generateSubregionYAML({
+      id: 'tc-poly',
+      name: 'The Unkeyed Door',
+      x: -1516,
+      z: 372,
+      radius: 64,
+      type: 'structure',
+      structureType: STRUCTURE_TYPES.TRIAL_CHAMBERS,
+      boundaryPoints: [
+        { x: -1518, z: 370 },
+        { x: -1500, z: 370 },
+        { x: -1500, z: 390 },
+        { x: -1518, z: 390 }
+      ],
+      boundaryMinY: -34,
+      boundaryMaxY: -6
+    }, 'MyRegion', 'overworld')
+    expect(yaml).not.toBeNull()
+    expect(yaml).toContain('type: poly2d')
+    expect(yaml).toContain('min-y: -34')
+    expect(yaml).toContain('max-y: -6')
+    expect(yaml).toContain('- {x: -1518, z: 370}')
+    expect(yaml).not.toContain('type: cuboid')
+  })
+
+  it('returns trial chamber cuboid YAML when locator y is present', () => {
+    const yaml = generateSubregionYAML({
+      id: 'tc1',
+      name: 'The Unkeyed Door',
+      x: 100,
+      z: -50,
+      radius: 64,
+      type: 'structure',
+      structureType: STRUCTURE_TYPES.TRIAL_CHAMBERS,
+      y: -30
+    }, 'MyRegion', 'overworld')
+    expect(yaml).not.toBeNull()
+    expect(yaml).toContain('  the_unkeyed_door:')
+    expect(yaml).toContain('min: {x: 36, y: -50, z: -114}')
+    expect(yaml).toContain('max: {x: 164, y: 6, z: 14}')
+  })
+
+  it('skips cuboid trial chamber export when locator y is missing', () => {
+    const yaml = generateSubregionYAML({
+      id: 'tc-noy',
+      name: 'The Unkeyed Door',
+      x: 100,
+      z: -50,
+      radius: 64,
+      type: 'structure',
+      structureType: STRUCTURE_TYPES.TRIAL_CHAMBERS
     }, 'MyRegion', 'overworld')
     expect(yaml).toBeNull()
   })

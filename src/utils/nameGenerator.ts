@@ -2251,6 +2251,209 @@ export function generateStrongholdNames(count: number): string[] {
   return Array.from(results)
 }
 
+// --- Overworld trial chambers (combat, endurance, copper, tuff, and wind) ---
+
+const TRIAL_CHAMBER_PLACES = [
+  'Arena', 'Crucible', 'Gauntlet', 'Trial', 'Chamber', 'Court', 'Ring', 'Pit',
+  'Proving Ground', 'Coliseum', 'Hall', 'Labyrinth', 'Circuit', 'Battleground', 'Amphitheatre'
+] as const
+
+const TRIAL_CHAMBER_ADJECTIVES = [
+  'Copper', 'Oxidized', 'Ominous', 'Windcut', 'Tuffbound', 'Unkeyed', 'Grated', 'Breezecut',
+  'Relentless', 'Brazen', 'Unforgiving', 'Merciless', 'Unconquered', 'Unyielding', 'Formidable',
+  'Tempered', 'Verdigris', 'Tarnished', 'Weathered', 'Unbroken'
+] as const
+
+const TRIAL_CHAMBER_COMPOUNDS = [
+  'Coppervein', 'Breezeward', 'Tuffdeep', 'Keyward', 'Omenlock', 'Trialwind', 'Gratebound',
+  'Oxidecut', 'Windkey', 'Stormgrate', 'Copperfang', 'Windlash', 'Tuffscar', 'Omenforge',
+  'Galebound', 'Brasswind', 'Copperlash', 'Stormring', 'Windscar', 'Omenward'
+] as const
+
+const TRIAL_CHAMBER_CONCEPTS = [
+  'Endurance', 'Valour', 'Fortitude', 'Defiance', 'Resolve', 'Ascension', 'Reckoning',
+  'Triumph', 'Mastery', 'Conquest', 'Retribution', 'Attrition', 'Judgement', 'Survival', 'Worthiness'
+] as const
+
+const TRIAL_CHAMBER_NAMES = [
+  'Kaelis', 'Veyra', 'Orin', 'Thess', 'Avel', 'Ryn',
+  'Dravik', 'Kessara', 'Varn', 'Rhovan', 'Terys', 'Arvek'
+] as const
+
+const TRIAL_CHAMBER_CURATED_NAMES = [
+  'The Unkeyed Door',
+  'The Copper Trial',
+  'The Breeze Below',
+  'The Unbroken Trial',
+  'The Ominous Circuit',
+  'The Windcut Court',
+  'The Price of Valour',
+  'The Final Challenge',
+  'The Copper Gauntlet',
+  'The Trial Without Mercy',
+  'The Tarnished Arena',
+  'The Last Contender',
+  'The Brazen Crucible',
+  'The Unclaimed Key',
+  'The Test of Worth',
+  'The Endless Contest',
+  "The Champion's Trial",
+  'The Ninth Challenge',
+  'The Copper Reckoning',
+  'The Winds of Judgement'
+] as const
+
+const TRIAL_CHAMBER_FALLBACK_NAME = 'The Unkeyed Door'
+
+const TRIAL_CHAMBER_PLACE_SET = new Set<string>(TRIAL_CHAMBER_PLACES)
+const TRIAL_CHAMBER_ADJECTIVE_SET = new Set<string>(TRIAL_CHAMBER_ADJECTIVES)
+const TRIAL_CHAMBER_COMPOUND_SET = new Set<string>(TRIAL_CHAMBER_COMPOUNDS)
+const TRIAL_CHAMBER_CONCEPT_SET = new Set<string>(TRIAL_CHAMBER_CONCEPTS)
+const TRIAL_CHAMBER_NAME_SET = new Set<string>(TRIAL_CHAMBER_NAMES)
+const TRIAL_CHAMBER_CURATED_SET = new Set<string>(TRIAL_CHAMBER_CURATED_NAMES)
+const TRIAL_CHAMBER_PLACES_BY_LENGTH = [...TRIAL_CHAMBER_PLACES].sort((a, b) => b.length - a.length)
+
+type TrialChamberPatternId =
+  | 'compound_place'
+  | 'adj_place'
+  | 'place_of_concept'
+  | 'place_of_name'
+  | 'curated'
+
+const TRIAL_CHAMBER_PATTERN_WEIGHTS: { id: TrialChamberPatternId; weight: number }[] = [
+  { id: 'compound_place', weight: 30 },
+  { id: 'adj_place', weight: 25 },
+  { id: 'place_of_concept', weight: 25 },
+  { id: 'place_of_name', weight: 10 },
+  { id: 'curated', weight: 10 },
+]
+
+const TRIAL_CHAMBER_PATTERN_WEIGHT_TOTAL = TRIAL_CHAMBER_PATTERN_WEIGHTS.reduce(
+  (s, p) => s + p.weight,
+  0
+)
+
+function trialChamberTokenNorm(token: string): string {
+  return token.toLowerCase().replace(/[^a-z']/g, '')
+}
+
+function trialChamberContentWords(name: string): string[] {
+  return name
+    .split(/\s+/)
+    .map(trialChamberTokenNorm)
+    .filter(token => token !== '' && token !== 'of' && token !== 'the')
+}
+
+function trialChamberHasAwkwardRepetition(name: string): boolean {
+  const words = trialChamberContentWords(name)
+  return new Set(words).size !== words.length
+}
+
+function trialChamberCompoundRepeatsPlace(compound: string, place: string): boolean {
+  const compoundNorm = trialChamberTokenNorm(compound)
+  return place
+    .split(/\s+/)
+    .map(trialChamberTokenNorm)
+    .some(token => token !== '' && compoundNorm.includes(token))
+}
+
+function pickTrialChamberWeightedPattern(): TrialChamberPatternId {
+  let r = Math.random() * TRIAL_CHAMBER_PATTERN_WEIGHT_TOTAL
+  for (const { id, weight } of TRIAL_CHAMBER_PATTERN_WEIGHTS) {
+    r -= weight
+    if (r <= 0) return id
+  }
+  return TRIAL_CHAMBER_PATTERN_WEIGHTS[0].id
+}
+
+function buildTrialChamberCandidate(pattern: TrialChamberPatternId): string {
+  const place = () => pick(TRIAL_CHAMBER_PLACES)
+  const adjective = () => pick(TRIAL_CHAMBER_ADJECTIVES)
+  const compound = () => pick(TRIAL_CHAMBER_COMPOUNDS)
+  const concept = () => pick(TRIAL_CHAMBER_CONCEPTS)
+  const name = () => pick(TRIAL_CHAMBER_NAMES)
+
+  switch (pattern) {
+    case 'compound_place':
+      return `${compound()} ${place()}`
+    case 'adj_place':
+      return `${adjective()} ${place()}`
+    case 'place_of_concept':
+      return `${place()} of ${concept()}`
+    case 'place_of_name':
+      return `${place()} of ${name()}`
+    case 'curated':
+      return pick(TRIAL_CHAMBER_CURATED_NAMES)
+    default:
+      return TRIAL_CHAMBER_FALLBACK_NAME
+  }
+}
+
+/**
+ * Accepts only the weighted trial chamber patterns. Rejects repeated content words
+ * and compounds that repeat their place name.
+ */
+export function isValidTrialChamberName(name: string): boolean {
+  const trimmed = name.trim().replace(/\s+/g, ' ')
+  if (trimmed.length === 0) return false
+  if (trialChamberHasAwkwardRepetition(trimmed)) return false
+
+  const tokens = trimmed.split(' ')
+  const norms = tokens.map(trialChamberTokenNorm)
+  for (let i = 0; i < norms.length - 1; i++) {
+    if (norms[i] !== '' && norms[i] === norms[i + 1]) return false
+  }
+
+  if (TRIAL_CHAMBER_CURATED_SET.has(trimmed)) return true
+
+  for (const place of TRIAL_CHAMBER_PLACES_BY_LENGTH) {
+    if (!trimmed.endsWith(` ${place}`)) continue
+    const prefix = trimmed.slice(0, trimmed.length - place.length - 1)
+    if (TRIAL_CHAMBER_COMPOUND_SET.has(prefix)) {
+      return !trialChamberCompoundRepeatsPlace(prefix, place)
+    }
+    if (TRIAL_CHAMBER_ADJECTIVE_SET.has(prefix)) return true
+  }
+
+  const ofMatch = /^(.+) of (.+)$/.exec(trimmed)
+  if (ofMatch) {
+    const place = ofMatch[1]
+    const rest = ofMatch[2]
+    if (!TRIAL_CHAMBER_PLACE_SET.has(place)) return false
+    return TRIAL_CHAMBER_CONCEPT_SET.has(rest) || TRIAL_CHAMBER_NAME_SET.has(rest)
+  }
+
+  return false
+}
+
+function tryBuildTrialChamberName(): string {
+  return buildTrialChamberCandidate(pickTrialChamberWeightedPattern()).replace(/\s+/g, ' ').trim()
+}
+
+const TRIAL_CHAMBER_MAX_ATTEMPTS = 64
+
+export function generateTrialChamberName(): string {
+  for (let i = 0; i < TRIAL_CHAMBER_MAX_ATTEMPTS; i++) {
+    const candidate = tryBuildTrialChamberName()
+    if (isValidTrialChamberName(candidate)) return candidate
+  }
+  return TRIAL_CHAMBER_FALLBACK_NAME
+}
+
+export function generateTrialChamberNames(count: number): string[] {
+  const results = new Set<string>()
+  const maxAttempts = Math.max(count * 200, 5000)
+  let attempts = 0
+  while (results.size < count && attempts < maxAttempts) {
+    attempts++
+    const candidate = tryBuildTrialChamberName()
+    if (isValidTrialChamberName(candidate) && !results.has(candidate)) {
+      results.add(candidate)
+    }
+  }
+  return Array.from(results)
+}
+
 export {
   generateShipwreckShipName,
   generateShipwreckShipNames,

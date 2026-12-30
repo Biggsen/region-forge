@@ -19,6 +19,7 @@ export const STRUCTURE_TYPES = {
   BASTION_REMNANT: 'bastion_remnant',
   FORTRESS: 'fortress',
   STRONGHOLD: 'stronghold',
+  TRIAL_CHAMBERS: 'trial_chambers',
 } as const
 
 export type StructureType = typeof STRUCTURE_TYPES[keyof typeof STRUCTURE_TYPES]

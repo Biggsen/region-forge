@@ -158,6 +158,38 @@ describe('buildRegionsMetaRoot', () => {
     })
   })
 
+  it('exports overworld trial chamber structure rows and families', () => {
+    const root = buildRegionsMetaRoot({
+      ...baseParams,
+      dimension: 'overworld',
+      regions: [
+        baseRegion({
+          subregions: [
+            {
+              id: 'tc1',
+              name: 'The Unkeyed Door',
+              x: -1516,
+              z: 372,
+              radius: 64,
+              type: 'structure',
+              structureType: STRUCTURE_TYPES.TRIAL_CHAMBERS,
+            },
+          ],
+        }),
+      ],
+    })
+
+    const rows = root!.regions as Array<{ id: string; kind: string; world?: string; structureType?: string }>
+    expect(rows.find(row => row.id === 'the_unkeyed_door')).toMatchObject({
+      world: 'overworld',
+      kind: 'structure',
+      structureType: 'trial_chambers',
+    })
+    expect(root!.structureFamilies).toEqual({
+      trial_chambers: { label: 'Trial Chambers', shortLabel: 'Trial Chambers', counter: 'trial_chambers_found' },
+    })
+  })
+
   it('exports kind water with on_enter discover only on overworld', () => {
     const waterRegion = baseRegion({ name: 'Northern Sea', isWater: true })
 

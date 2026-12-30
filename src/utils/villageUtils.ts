@@ -1,6 +1,6 @@
 import { Subregion, Region, StructureType, STRUCTURE_TYPES } from '../types'
 import { isPointInPolygon } from './polygonUtils'
-import { generateVillageNameByWorldType, generateJunglePyramidName, generateIglooName, generateDesertPyramidName, generateDesertWellName, generatePillagerOutpostName, generateAncientCityName, generateTrailRuinsName, generateBuriedTreasureName, generateWoodlandMansionName, generateSwampHutName, generateShipwreckName, generateOceanRuinName, generateOceanMonumentName, generateRuinedPortalName, generateBastionRemnantName, extractBastionPiglinName, generateNetherFortressName, generateStrongholdName } from './nameGenerator'
+import { generateVillageNameByWorldType, generateJunglePyramidName, generateIglooName, generateDesertPyramidName, generateDesertWellName, generatePillagerOutpostName, generateAncientCityName, generateTrailRuinsName, generateBuriedTreasureName, generateWoodlandMansionName, generateSwampHutName, generateShipwreckName, generateOceanRuinName, generateOceanMonumentName, generateRuinedPortalName, generateBastionRemnantName, extractBastionPiglinName, generateNetherFortressName, generateStrongholdName, generateTrialChamberName } from './nameGenerator'
 import { isStructureTypeAllowed } from './structureCompatibility'
 import { isPolygonalStructure } from './structureBoundary'
 
@@ -347,6 +347,33 @@ export function getStrongholdCuboid(x: number, z: number, y: number): { minX: nu
   }
 }
 
+/**
+ * Horizontal radius from the trial chamber locator for cuboid fallback.
+ * Polygonal CSV boundaries are preferred; this box will not cover every trial chamber.
+ */
+export const TRIAL_CHAMBER_EXPORT_XZ_RADIUS = 64
+
+/** Blocks below the locator y for cuboid fallback. */
+export const TRIAL_CHAMBER_EXPORT_Y_BELOW = 20
+/** Blocks above the locator y for cuboid fallback. */
+export const TRIAL_CHAMBER_EXPORT_Y_ABOVE = 36
+
+/**
+ * Trial chamber regions.yml cuboid fallback. CSV (x, y, z) is the locator.
+ * X/Z: ±{@link TRIAL_CHAMBER_EXPORT_XZ_RADIUS}. Y: y−{@link TRIAL_CHAMBER_EXPORT_Y_BELOW} … y+{@link TRIAL_CHAMBER_EXPORT_Y_ABOVE}.
+ */
+export function getTrialChamberCuboid(x: number, z: number, y: number): { minX: number; maxX: number; minZ: number; maxZ: number; minY: number; maxY: number } {
+  const r = TRIAL_CHAMBER_EXPORT_XZ_RADIUS
+  return {
+    minX: x - r,
+    maxX: x + r,
+    minZ: z - r,
+    maxZ: z + r,
+    minY: y - TRIAL_CHAMBER_EXPORT_Y_BELOW,
+    maxY: y + TRIAL_CHAMBER_EXPORT_Y_ABOVE
+  }
+}
+
 const STRUCTURE_NAME_GENERATORS: Record<StructureType, () => string> = {
   [STRUCTURE_TYPES.JUNGLE_TEMPLE]: generateJunglePyramidName,
   [STRUCTURE_TYPES.IGLOO]: generateIglooName,
@@ -366,6 +393,7 @@ const STRUCTURE_NAME_GENERATORS: Record<StructureType, () => string> = {
   [STRUCTURE_TYPES.BASTION_REMNANT]: generateBastionRemnantName,
   [STRUCTURE_TYPES.FORTRESS]: generateNetherFortressName,
   [STRUCTURE_TYPES.STRONGHOLD]: generateStrongholdName,
+  [STRUCTURE_TYPES.TRIAL_CHAMBERS]: generateTrialChamberName,
 }
 
 export interface VillageData {
@@ -979,6 +1007,7 @@ export function generateSubregionYAML(subregion: Subregion, parentRegionName: st
   const isBastionRemnant = isStructure && subregion.structureType === STRUCTURE_TYPES.BASTION_REMNANT
   const isFortress = isStructure && subregion.structureType === STRUCTURE_TYPES.FORTRESS
   const isStronghold = isStructure && subregion.structureType === STRUCTURE_TYPES.STRONGHOLD
+  const isTrialChambers = isStructure && subregion.structureType === STRUCTURE_TYPES.TRIAL_CHAMBERS
 
   if (isStructure && !isStructureTypeAllowed(dimension, subregion.structureType)) {
     return null
@@ -1130,6 +1159,14 @@ export function generateSubregionYAML(subregion: Subregion, parentRegionName: st
     maxY = Math.min(worldMaxY, cuboid.maxY)
   } else if (isStronghold && subregion.y !== undefined) {
     const cuboid = getStrongholdCuboid(subregion.x, subregion.z, subregion.y)
+    minX = cuboid.minX
+    maxX = cuboid.maxX
+    minZ = cuboid.minZ
+    maxZ = cuboid.maxZ
+    minY = Math.max(worldMinY, cuboid.minY)
+    maxY = Math.min(worldMaxY, cuboid.maxY)
+  } else if (isTrialChambers && subregion.y !== undefined) {
+    const cuboid = getTrialChamberCuboid(subregion.x, subregion.z, subregion.y)
     minX = cuboid.minX
     maxX = cuboid.maxX
     minZ = cuboid.minZ
