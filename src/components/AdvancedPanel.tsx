@@ -54,6 +54,7 @@ const STRUCTURE_DISPLAY: Record<StructureType, { countLabel: string; pluralLabel
   [STRUCTURE_TYPES.RUINED_PORTAL_NETHER]: { countLabel: 'Nether Ruined Portal', pluralLabel: 'nether ruined portals', buttonLabel: 'Import Nether Ruined Portals (CSV)' },
   [STRUCTURE_TYPES.BASTION_REMNANT]: { countLabel: 'Bastion Remnant', pluralLabel: 'bastion remnants', buttonLabel: 'Import Bastion Remnants (CSV)' },
   [STRUCTURE_TYPES.FORTRESS]: { countLabel: 'Nether Fortress', pluralLabel: 'nether fortresses', buttonLabel: 'Import Nether Fortresses (CSV)' },
+  [STRUCTURE_TYPES.STRONGHOLD]: { countLabel: 'Stronghold', pluralLabel: 'strongholds', buttonLabel: 'Import Strongholds (CSV)' },
 }
 
 function getStructureDisplay(structureType: string | undefined) {

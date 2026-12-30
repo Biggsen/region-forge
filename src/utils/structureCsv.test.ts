@@ -6,6 +6,7 @@ import { parseStructureCSV } from './structureCsv'
 const fixturePath = resolve(dirname(fileURLToPath(import.meta.url)), '../test/fixtures/bastion_remnants.csv')
 const fortressFixturePath = resolve(dirname(fileURLToPath(import.meta.url)), '../test/fixtures/fortresses.csv')
 const netherPortalFixturePath = resolve(dirname(fileURLToPath(import.meta.url)), '../test/fixtures/ruined_portals_nether.csv')
+const strongholdFixturePath = resolve(dirname(fileURLToPath(import.meta.url)), '../test/fixtures/strongholds.csv')
 
 describe('parseStructureCSV', () => {
   it('parses the legacy cuboid header without a y column', () => {
@@ -90,6 +91,27 @@ describe('parseStructureCSV', () => {
     expect(result.rows.every(row => row.type === 'fortress' && row.boundaryPoints && row.boundaryPoints.length >= 3)).toBe(true)
     expect(result.rows[0]).toMatchObject({ x: -704, z: -608, details: 'size=12', boundaryMinY: 28, boundaryMaxY: 70 })
     expect(result.rows[0].y).toBeUndefined()
+  })
+
+  it('parses the Stronghold fixture as polygonal rows', () => {
+    const csv = readFileSync(strongholdFixturePath, 'utf8')
+    const result = parseStructureCSV(csv)
+    expect(result.rejected).toHaveLength(0)
+    expect(result.rows).toHaveLength(3)
+    expect(result.rows.every(row => row.type === 'stronghold' && row.boundaryPoints && row.boundaryPoints.length >= 3)).toBe(true)
+    expect(result.rows[0]).toMatchObject({ x: -1516, z: 372, boundaryMinY: 8, boundaryMaxY: 42 })
+    expect(result.rows[0].y).toBeUndefined()
+  })
+
+  it('parses a locator-only stronghold row with no y', () => {
+    const result = parseStructureCSV(`seed;structure;x;z;details
+1094103210;stronghold;-1516;372;
+`)
+    expect(result.rejected).toHaveLength(0)
+    expect(result.rows).toHaveLength(1)
+    expect(result.rows[0]).toMatchObject({ x: -1516, z: 372, details: '', type: 'stronghold' })
+    expect(result.rows[0].y).toBeUndefined()
+    expect(result.rows[0].boundaryPoints).toBeUndefined()
   })
 
   it('parses the Nether ruined portal fixture as cuboid rows', () => {

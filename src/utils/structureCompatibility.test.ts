@@ -10,6 +10,7 @@ describe('structureTypesForDimension', () => {
       STRUCTURE_TYPES.RUINED_PORTAL_NETHER,
     ])
     expect(structureTypesForDimension('overworld')).toContain(STRUCTURE_TYPES.RUINED_PORTAL)
+    expect(structureTypesForDimension('overworld')).toContain(STRUCTURE_TYPES.STRONGHOLD)
     expect(structureTypesForDimension('overworld')).not.toContain(STRUCTURE_TYPES.BASTION_REMNANT)
     expect(structureTypesForDimension('overworld')).not.toContain(STRUCTURE_TYPES.FORTRESS)
     expect(structureTypesForDimension('overworld')).not.toContain(STRUCTURE_TYPES.RUINED_PORTAL_NETHER)
@@ -24,6 +25,8 @@ describe('structureTypesForDimension', () => {
     expect(isStructureTypeAllowed('overworld', STRUCTURE_TYPES.BASTION_REMNANT)).toBe(false)
     expect(isStructureTypeAllowed('overworld', STRUCTURE_TYPES.FORTRESS)).toBe(false)
     expect(isStructureTypeAllowed('overworld', STRUCTURE_TYPES.RUINED_PORTAL_NETHER)).toBe(false)
+    expect(isStructureTypeAllowed('overworld', STRUCTURE_TYPES.STRONGHOLD)).toBe(true)
+    expect(isStructureTypeAllowed('nether', STRUCTURE_TYPES.STRONGHOLD)).toBe(false)
     expect(isStructureTypeAllowed('end', STRUCTURE_TYPES.JUNGLE_TEMPLE)).toBe(true)
     expect(isStructureTypeAllowed('nether', undefined)).toBe(false)
     expect(isStructureTypeAllowed('overworld', 'not_a_structure')).toBe(false)

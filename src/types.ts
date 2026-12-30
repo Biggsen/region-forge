@@ -18,6 +18,7 @@ export const STRUCTURE_TYPES = {
   RUINED_PORTAL_NETHER: 'ruined_portal_nether',
   BASTION_REMNANT: 'bastion_remnant',
   FORTRESS: 'fortress',
+  STRONGHOLD: 'stronghold',
 } as const
 
 export type StructureType = typeof STRUCTURE_TYPES[keyof typeof STRUCTURE_TYPES]

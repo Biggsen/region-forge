@@ -126,6 +126,38 @@ describe('buildRegionsMetaRoot', () => {
     })
   })
 
+  it('exports overworld stronghold structure rows and families', () => {
+    const root = buildRegionsMetaRoot({
+      ...baseParams,
+      dimension: 'overworld',
+      regions: [
+        baseRegion({
+          subregions: [
+            {
+              id: 'sh1',
+              name: 'Mossbound Archive',
+              x: -1516,
+              z: 372,
+              radius: 64,
+              type: 'structure',
+              structureType: STRUCTURE_TYPES.STRONGHOLD,
+            },
+          ],
+        }),
+      ],
+    })
+
+    const rows = root!.regions as Array<{ id: string; kind: string; world?: string; structureType?: string }>
+    expect(rows.find(row => row.id === 'mossbound_archive')).toMatchObject({
+      world: 'overworld',
+      kind: 'structure',
+      structureType: 'stronghold',
+    })
+    expect(root!.structureFamilies).toEqual({
+      stronghold: { label: 'Strongholds', shortLabel: 'Strongholds', counter: 'strongholds_found' },
+    })
+  })
+
   it('exports kind water with on_enter discover only on overworld', () => {
     const waterRegion = baseRegion({ name: 'Northern Sea', isWater: true })
 

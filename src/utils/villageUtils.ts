@@ -1,6 +1,6 @@
 import { Subregion, Region, StructureType, STRUCTURE_TYPES } from '../types'
 import { isPointInPolygon } from './polygonUtils'
-import { generateVillageNameByWorldType, generateJunglePyramidName, generateIglooName, generateDesertPyramidName, generateDesertWellName, generatePillagerOutpostName, generateAncientCityName, generateTrailRuinsName, generateBuriedTreasureName, generateWoodlandMansionName, generateSwampHutName, generateShipwreckName, generateOceanRuinName, generateOceanMonumentName, generateRuinedPortalName, generateBastionRemnantName, extractBastionPiglinName, generateNetherFortressName } from './nameGenerator'
+import { generateVillageNameByWorldType, generateJunglePyramidName, generateIglooName, generateDesertPyramidName, generateDesertWellName, generatePillagerOutpostName, generateAncientCityName, generateTrailRuinsName, generateBuriedTreasureName, generateWoodlandMansionName, generateSwampHutName, generateShipwreckName, generateOceanRuinName, generateOceanMonumentName, generateRuinedPortalName, generateBastionRemnantName, extractBastionPiglinName, generateNetherFortressName, generateStrongholdName } from './nameGenerator'
 import { isStructureTypeAllowed } from './structureCompatibility'
 import { isPolygonalStructure } from './structureBoundary'
 
@@ -320,6 +320,33 @@ export function getFortressCuboid(x: number, z: number, y: number): { minX: numb
   }
 }
 
+/**
+ * Horizontal radius from the stronghold locator for cuboid fallback.
+ * Polygonal CSV boundaries are preferred; this box will not cover every stronghold.
+ */
+export const STRONGHOLD_EXPORT_XZ_RADIUS = 48
+
+/** Blocks below the locator y for cuboid fallback. */
+export const STRONGHOLD_EXPORT_Y_BELOW = 40
+/** Blocks above the locator y for cuboid fallback. */
+export const STRONGHOLD_EXPORT_Y_ABOVE = 24
+
+/**
+ * Stronghold regions.yml cuboid fallback. CSV (x, y, z) is the locator.
+ * X/Z: ±{@link STRONGHOLD_EXPORT_XZ_RADIUS}. Y: y−{@link STRONGHOLD_EXPORT_Y_BELOW} … y+{@link STRONGHOLD_EXPORT_Y_ABOVE}.
+ */
+export function getStrongholdCuboid(x: number, z: number, y: number): { minX: number; maxX: number; minZ: number; maxZ: number; minY: number; maxY: number } {
+  const r = STRONGHOLD_EXPORT_XZ_RADIUS
+  return {
+    minX: x - r,
+    maxX: x + r,
+    minZ: z - r,
+    maxZ: z + r,
+    minY: y - STRONGHOLD_EXPORT_Y_BELOW,
+    maxY: y + STRONGHOLD_EXPORT_Y_ABOVE
+  }
+}
+
 const STRUCTURE_NAME_GENERATORS: Record<StructureType, () => string> = {
   [STRUCTURE_TYPES.JUNGLE_TEMPLE]: generateJunglePyramidName,
   [STRUCTURE_TYPES.IGLOO]: generateIglooName,
@@ -338,6 +365,7 @@ const STRUCTURE_NAME_GENERATORS: Record<StructureType, () => string> = {
   [STRUCTURE_TYPES.RUINED_PORTAL_NETHER]: generateRuinedPortalName,
   [STRUCTURE_TYPES.BASTION_REMNANT]: generateBastionRemnantName,
   [STRUCTURE_TYPES.FORTRESS]: generateNetherFortressName,
+  [STRUCTURE_TYPES.STRONGHOLD]: generateStrongholdName,
 }
 
 export interface VillageData {
@@ -950,6 +978,7 @@ export function generateSubregionYAML(subregion: Subregion, parentRegionName: st
   )
   const isBastionRemnant = isStructure && subregion.structureType === STRUCTURE_TYPES.BASTION_REMNANT
   const isFortress = isStructure && subregion.structureType === STRUCTURE_TYPES.FORTRESS
+  const isStronghold = isStructure && subregion.structureType === STRUCTURE_TYPES.STRONGHOLD
 
   if (isStructure && !isStructureTypeAllowed(dimension, subregion.structureType)) {
     return null
@@ -1093,6 +1122,14 @@ export function generateSubregionYAML(subregion: Subregion, parentRegionName: st
     maxY = Math.min(worldMaxY, cuboid.maxY)
   } else if (isFortress && subregion.y !== undefined) {
     const cuboid = getFortressCuboid(subregion.x, subregion.z, subregion.y)
+    minX = cuboid.minX
+    maxX = cuboid.maxX
+    minZ = cuboid.minZ
+    maxZ = cuboid.maxZ
+    minY = Math.max(worldMinY, cuboid.minY)
+    maxY = Math.min(worldMaxY, cuboid.maxY)
+  } else if (isStronghold && subregion.y !== undefined) {
+    const cuboid = getStrongholdCuboid(subregion.x, subregion.z, subregion.y)
     minX = cuboid.minX
     maxX = cuboid.maxX
     minZ = cuboid.minZ

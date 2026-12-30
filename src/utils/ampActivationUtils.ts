@@ -26,6 +26,7 @@ const STRUCTURE_TYPE_LABELS: Record<StructureType, string> = {
   [STRUCTURE_TYPES.RUINED_PORTAL_NETHER]: 'Nether Ruined Portal',
   [STRUCTURE_TYPES.BASTION_REMNANT]: 'Bastion Remnant',
   [STRUCTURE_TYPES.FORTRESS]: 'Nether Fortress',
+  [STRUCTURE_TYPES.STRONGHOLD]: 'Stronghold',
 }
 
 export type ActivationAssignment = {

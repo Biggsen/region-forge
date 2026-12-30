@@ -2050,6 +2050,66 @@ export function isValidOceanMonumentName(name: string): boolean {
   return false
 }
 
+// --- Overworld stronghold (buried stone halls, libraries, portal rooms) ---
+
+type StrongholdPattern = (pools: StrongholdPools) => string
+
+interface StrongholdPools {
+  adjectives: string[]
+  nouns: string[]
+  names: string[]
+}
+
+const strongholdPools: StrongholdPools = {
+  adjectives: [
+    'Mossbound', 'Buried', 'Silent', 'Forgotten', 'Sunken', 'Hollow', 'Sealed', 'Dim',
+    'Stonebound', 'Dusty', 'Quiet', 'Hidden', 'Deep', 'Cracked', 'Vaulted', 'Ironbound',
+    'Lanternlit', 'Weathered', 'Rooted', 'Unlit'
+  ],
+  nouns: [
+    'Hall', 'Archive', 'Library', 'Vault', 'Portal', 'Chamber', 'Gallery', 'Stair',
+    'Corridor', 'Repository', 'Antechamber', 'Labyrinth', 'Undercroft', 'Alcove', 'Stronghold'
+  ],
+  names: ['Eldric', 'Maelis', 'Corin', 'Sable', 'Irielle', 'Torven', 'Neris', 'Halden', 'Vesper', 'Quillon']
+}
+
+/** Adjective+noun is listed three times so it lands about 3:1 against "Noun of Name". */
+const strongholdPatterns: StrongholdPattern[] = [
+  (p) => `${pick(p.adjectives)} ${pick(p.nouns)}`,
+  (p) => `${pick(p.adjectives)} ${pick(p.nouns)}`,
+  (p) => `${pick(p.adjectives)} ${pick(p.nouns)}`,
+  (p) => `${pick(p.nouns)} of ${pick(p.names)}`
+]
+
+export function generateStrongholdName(): string {
+  return pick(strongholdPatterns)(strongholdPools)
+}
+
+export function generateStrongholdNames(count: number): string[] {
+  const results = new Set<string>()
+  const maxAttempts = count * 50
+  let attempts = 0
+  while (results.size < count && attempts < maxAttempts) {
+    results.add(generateStrongholdName())
+    attempts++
+  }
+  return Array.from(results)
+}
+
+const STRONGHOLD_ADJECTIVES = new Set(strongholdPools.adjectives)
+const STRONGHOLD_NOUNS = new Set(strongholdPools.nouns)
+const STRONGHOLD_NAMES = new Set(strongholdPools.names)
+
+/** True when the name is `Adjective Noun` or `Noun of Name` from the stronghold pools. */
+export function isValidStrongholdName(name: string): boolean {
+  const ofParts = name.split(' of ')
+  if (ofParts.length === 2) {
+    return STRONGHOLD_NOUNS.has(ofParts[0]) && STRONGHOLD_NAMES.has(ofParts[1])
+  }
+  const parts = name.split(' ')
+  return parts.length === 2 && STRONGHOLD_ADJECTIVES.has(parts[0]) && STRONGHOLD_NOUNS.has(parts[1])
+}
+
 export {
   generateShipwreckShipName,
   generateShipwreckShipNames,

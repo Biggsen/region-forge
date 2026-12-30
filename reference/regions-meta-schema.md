@@ -67,7 +67,7 @@ Unknown keys on a region object are ignored.
 | `heart`  | Region heart (e.g. `heart_of_xyz`). Uses heart-specific crates/counters. Counts toward main exploration metrics. |
 | `nerve`  | Region nerve (e.g. `nerve_of_xyz`). Parallel gameplay anchor to a heart; consumer plugins may treat it like a heart or separately. Use **`discover.method: on_enter`** (same convention as `heart`). **Overworld only:** Region Forge emits `kind: nerve` rows only when the export `world` is `overworld`. Nether and End exports must not include nerve rows (there is no `nether_nerve` / `end_nerve` split in this schema). |
 | `soul`   | Region soul (e.g. `soul_of_xyz`). Parallel gameplay anchor to a heart and a nerve; consumer plugins may treat it like a heart or separately. Use **`discover.method: on_enter`** (same convention as `heart`). **Overworld only:** Region Forge emits `kind: soul` rows only when the export `world` is `overworld`. Nether and End exports must not include soul rows (there is no `nether_soul` / `end_soul` split in this schema). |
-| `structure` | WorldGen / POI footprint (ancient city, desert well, igloo, bastion remnant, nether fortress, nether ruined portal, etc.). **Does not** count toward main exploration totals. Uses separate AA counters, CE rules, and TAB scoreboard lines defined via `structureFamilies` and `structureType`. Display strings are derived from `id` (unique snake_case ids). Region Forge emits `kind: structure` rows for **overworld, nether, and end** when structure markers are included and the parent region is enabled. |
+| `structure` | WorldGen / POI footprint (ancient city, desert well, igloo, stronghold, bastion remnant, nether fortress, nether ruined portal, etc.). **Does not** count toward main exploration totals. Uses separate AA counters, CE rules, and TAB scoreboard lines defined via `structureFamilies` and `structureType`. Display strings are derived from `id` (unique snake_case ids). Region Forge emits `kind: structure` rows for **overworld, nether, and end** when structure markers are included and the parent region is enabled. |
 | `water` | Large water body (ocean, sea, lake). Discoverable: use **`discover.method: on_enter`**. Region Forge exports the row and does not calculate `total_discovered`; mc-plugin-manager decides its contribution to progression. Water regions contribute to `total_discovered` through MCPM and ExplorationCore. Live WorldGuard region for **LevelledMobs** `regionBands` and TAB region-name difficulty coloring when bands are set. Optional metadata (`biomes`, `description`, `theme`, etc.) is allowed. **Overworld only:** Region Forge emits `kind: water` rows only when the export `world` is `overworld`. Nether and End exports must not include water rows. |
 
 When `kind` is `structure`, **`structureType` is required** and must be one of the keys in `structureFamilies` for this export. Region Forge writes these rows for overworld, nether, and end.
@@ -97,6 +97,7 @@ When `kind` is `nerve` or `soul`, **`discover.method` should be `on_enter`** (sa
 | `ruined_portal_nether` | Nether Ruined Portals |
 | `bastion_remnant` | Bastion Remnants |
 | `fortress`        | Nether Fortresses |
+| `stronghold`      | Strongholds |
 
 ### 3.3 `discover` Object
 
@@ -616,6 +617,7 @@ The version column is the documentation revision. It is separate from the YAML `
 | 3.3    | Region Forge emits `kind: structure` for overworld, nether, and end. Canonical `structureType` includes **`bastion_remnant`**. Counter **`bastions_found`**. The matching structure row may still be absent when markers are toggled off or the parent is disabled. Format integer stays `1`. |
 | 3.4    | Canonical `structureType` includes **`fortress`**. Counter **`fortresses_found`**. Format integer stays `1`. |
 | 3.5    | Canonical `structureType` includes **`ruined_portal_nether`**. Counter **`nether_ruined_portals_found`**. Overworld portals stay **`ruined_portal`**. Format integer stays `1`. |
+| 3.6    | Canonical `structureType` includes **`stronghold`**. Counter **`strongholds_found`**. Format integer stays `1`. |
 
 ---
 

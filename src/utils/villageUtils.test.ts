@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { getJunglePyramidCuboid, getIglooCuboid, getTrailRuinsCuboid, getBuriedTreasureCuboid, getBastionRemnantCuboid, getFortressCuboid, generateSubregionYAML, nameToRegionId, parseVillageCSV, createStructureSubregion, buildManualStructureSubregion, ANCIENT_CITY_IMPORT_Y, OCEAN_MONUMENT_IMPORT_Y, buildRegionHeartsVillageFormatCSV, buildRegionNervesVillageFormatCSV, buildRegionSoulsVillageFormatCSV, REGION_HEART_CSV_STRUCTURE, REGION_NERVE_CSV_STRUCTURE, REGION_SOUL_CSV_STRUCTURE, parseRegionHeartImportRows, parseRegionNerveImportRows, parseRegionSoulImportRows, allocateUniqueDisplayName, collectTakenRegionSlugs, collectUsedBastionPiglinNames, findDuplicateRegionIds, subregionRenameRejected } from './villageUtils'
+import { getJunglePyramidCuboid, getIglooCuboid, getTrailRuinsCuboid, getBuriedTreasureCuboid, getBastionRemnantCuboid, getFortressCuboid, getStrongholdCuboid, generateSubregionYAML, nameToRegionId, parseVillageCSV, createStructureSubregion, buildManualStructureSubregion, ANCIENT_CITY_IMPORT_Y, OCEAN_MONUMENT_IMPORT_Y, buildRegionHeartsVillageFormatCSV, buildRegionNervesVillageFormatCSV, buildRegionSoulsVillageFormatCSV, REGION_HEART_CSV_STRUCTURE, REGION_NERVE_CSV_STRUCTURE, REGION_SOUL_CSV_STRUCTURE, parseRegionHeartImportRows, parseRegionNerveImportRows, parseRegionSoulImportRows, allocateUniqueDisplayName, collectTakenRegionSlugs, collectUsedBastionPiglinNames, findDuplicateRegionIds, subregionRenameRejected } from './villageUtils'
 import { extractBastionPiglinName } from './nameGenerator'
 import { STRUCTURE_TYPES } from '../types'
 
@@ -69,6 +69,20 @@ describe('getFortressCuboid', () => {
       maxZ: 78,
       minY: 32,
       maxY: 80
+    })
+  })
+})
+
+describe('getStrongholdCuboid', () => {
+  it('uses locator with ±48 XZ, y−40 … y+24', () => {
+    const r = getStrongholdCuboid(100, -50, 32)
+    expect(r).toEqual({
+      minX: 52,
+      maxX: 148,
+      minZ: -98,
+      maxZ: -2,
+      minY: -8,
+      maxY: 56
     })
   })
 })
@@ -980,6 +994,73 @@ describe('generateSubregionYAML', () => {
       y: 64
     }, 'MyRegion', 'overworld')
     expect(netherPortalOnOverworld).toBeNull()
+    const strongholdOnNether = generateSubregionYAML({
+      id: 'sh2',
+      name: 'Mossbound Archive',
+      x: 100,
+      z: -50,
+      radius: 64,
+      type: 'structure',
+      structureType: STRUCTURE_TYPES.STRONGHOLD,
+      y: 32
+    }, 'MyRegion', 'nether')
+    expect(strongholdOnNether).toBeNull()
+  })
+
+  it('returns poly2d YAML for a polygonal stronghold without locator y', () => {
+    const yaml = generateSubregionYAML({
+      id: 'sh-poly',
+      name: 'Mossbound Archive',
+      x: -1516,
+      z: 372,
+      radius: 64,
+      type: 'structure',
+      structureType: STRUCTURE_TYPES.STRONGHOLD,
+      boundaryPoints: [
+        { x: -1540, z: 350 },
+        { x: -1490, z: 350 },
+        { x: -1490, z: 400 },
+        { x: -1540, z: 400 }
+      ],
+      boundaryMinY: 8,
+      boundaryMaxY: 42
+    }, 'MyRegion', 'overworld')
+    expect(yaml).not.toBeNull()
+    expect(yaml).toContain('type: poly2d')
+    expect(yaml).toContain('min-y: 8')
+    expect(yaml).toContain('max-y: 42')
+    expect(yaml).toContain('- {x: -1540, z: 350}')
+    expect(yaml).not.toContain('type: cuboid')
+  })
+
+  it('returns stronghold cuboid YAML when locator y is present', () => {
+    const yaml = generateSubregionYAML({
+      id: 'sh1',
+      name: 'Mossbound Archive',
+      x: 100,
+      z: -50,
+      radius: 64,
+      type: 'structure',
+      structureType: STRUCTURE_TYPES.STRONGHOLD,
+      y: 32
+    }, 'MyRegion', 'overworld')
+    expect(yaml).not.toBeNull()
+    expect(yaml).toContain('  mossbound_archive:')
+    expect(yaml).toContain('min: {x: 52, y: -8, z: -98}')
+    expect(yaml).toContain('max: {x: 148, y: 56, z: -2}')
+  })
+
+  it('skips cuboid stronghold export when locator y is missing', () => {
+    const yaml = generateSubregionYAML({
+      id: 'sh-noy',
+      name: 'Mossbound Archive',
+      x: 100,
+      z: -50,
+      radius: 64,
+      type: 'structure',
+      structureType: STRUCTURE_TYPES.STRONGHOLD
+    }, 'MyRegion', 'overworld')
+    expect(yaml).toBeNull()
   })
 
   it('returns poly2d YAML for a polygonal fortress without locator y', () => {

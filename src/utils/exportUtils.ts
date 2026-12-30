@@ -520,6 +520,7 @@ const STRUCTURE_FAMILY_META: Record<StructureType, { label: string; shortLabel: 
   [STRUCTURE_TYPES.RUINED_PORTAL_NETHER]: { label: 'Nether Ruined Portals', shortLabel: 'Nether Portals', counter: 'nether_ruined_portals_found' },
   [STRUCTURE_TYPES.BASTION_REMNANT]: { label: 'Bastion Remnants', shortLabel: 'Bastions', counter: 'bastions_found' },
   [STRUCTURE_TYPES.FORTRESS]: { label: 'Nether Fortresses', shortLabel: 'Fortresses', counter: 'fortresses_found' },
+  [STRUCTURE_TYPES.STRONGHOLD]: { label: 'Strongholds', shortLabel: 'Strongholds', counter: 'strongholds_found' },
 }
 
 function pickStructureFamilies(usedTypes: Set<StructureType>): Record<string, { label: string; shortLabel: string; counter: string }> {
