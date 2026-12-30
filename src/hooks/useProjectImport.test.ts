@@ -9,6 +9,7 @@ import {
 import {
   loadSaveFolderNames,
   pickSaveFolder,
+  pickSaveFolderParent,
   resetSaveFolderMemoryForTests,
 } from '../utils/saveFolderAccess'
 import { useProjectImport } from './useProjectImport'
@@ -78,13 +79,19 @@ function installMemoryIndexedDB(store: MemoryStore) {
   })
 }
 
-function createDirectoryHandle(name: string) {
-  return {
+function createDirectoryHandle(name: string, relativePaths: Map<object, string[] | null> = new Map()) {
+  const handle = {
     kind: 'directory' as const,
     name,
     queryPermission: vi.fn(async () => 'granted' as PermissionState),
     requestPermission: vi.fn(async () => 'granted' as PermissionState),
+    isSameEntry: async (other: { name?: string }) => other.name === name,
+    resolve: async (other: { name?: string }) => {
+      if (other.name === name) return []
+      return relativePaths.get(other) ?? null
+    },
   }
+  return handle
 }
 
 function projectFile(worldName: string, extra: Record<string, unknown> = {}): File {
@@ -134,9 +141,13 @@ describe('useProjectImport project cleanout', () => {
 
   it('clears folder settings from the previous project', async () => {
     const handle = createDirectoryHandle('OldProjectFolder')
-    vi.stubGlobal('showDirectoryPicker', vi.fn(async () => handle))
-    await pickSaveFolder('saveProject')
-    await expect(loadSaveFolderNames()).resolves.toMatchObject({ saveProject: 'OldProjectFolder' })
+    const parent = createDirectoryHandle('OldParent', new Map([[handle, ['OldProjectFolder']]]))
+    vi.stubGlobal('showDirectoryPicker', vi.fn()
+      .mockResolvedValueOnce(parent)
+      .mockResolvedValueOnce(handle))
+    await pickSaveFolderParent('saveProject')
+    await pickSaveFolder('saveProject', parent as unknown as FileSystemDirectoryHandle)
+    await expect(loadSaveFolderNames()).resolves.toMatchObject({ saveProject: 'OldParent/OldProjectFolder' })
 
     const { result } = renderHook(() => useImportHarness(), { wrapper: AppProvider })
 

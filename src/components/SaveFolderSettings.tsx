@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
 import { FolderOpen, Settings } from 'lucide-react'
 import { Button } from './Button'
+import { BaseModal } from './BaseModal'
 import {
   clearSaveFolder,
   isSaveFolderAccessSupported,
   loadSaveFolderNames,
   pickSaveFolder,
+  pickSaveFolderParent,
+  SAVE_FOLDER_PATH_DEPTH,
   SAVE_FOLDERS_UPDATED_EVENT,
   type SaveFolderKind,
   type SaveFolderNames,
@@ -23,6 +26,11 @@ const EMPTY_NAMES: SaveFolderNames = {
   exportMeta: null,
 }
 
+interface PendingParentPick {
+  kind: SaveFolderKind
+  parent: FileSystemDirectoryHandle
+}
+
 interface SaveFolderSettingsProps {
   expanded: boolean
   onToggleExpanded: () => void
@@ -33,6 +41,7 @@ export function SaveFolderSettings({ expanded, onToggleExpanded, onShowToast }: 
   const supported = isSaveFolderAccessSupported()
   const [folderNames, setFolderNames] = useState<SaveFolderNames>(EMPTY_NAMES)
   const [busyKind, setBusyKind] = useState<SaveFolderKind | null>(null)
+  const [pendingParent, setPendingParent] = useState<PendingParentPick | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -49,12 +58,33 @@ export function SaveFolderSettings({ expanded, onToggleExpanded, onShowToast }: 
     }
   }, [])
 
-  const handlePick = async (kind: SaveFolderKind) => {
+  const pendingRow = pendingParent
+    ? FOLDER_ROWS.find(row => row.kind === pendingParent.kind)
+    : null
+
+  const handlePickParent = async (kind: SaveFolderKind) => {
     setBusyKind(kind)
     try {
-      const name = await pickSaveFolder(kind)
+      const parent = await pickSaveFolderParent(kind)
+      if (!parent) return
+      setPendingParent({ kind, parent })
+    } catch (error) {
+      console.error('Failed to choose parent folder:', error)
+      onShowToast('Could not use that parent folder. Try choosing it again.', 'error')
+    } finally {
+      setBusyKind(null)
+    }
+  }
+
+  const handlePickSaveFolder = async () => {
+    if (!pendingParent) return
+    const { kind, parent } = pendingParent
+    setBusyKind(kind)
+    try {
+      const name = await pickSaveFolder(kind, parent)
       if (!name) return
       setFolderNames(current => ({ ...current, [kind]: name }))
+      setPendingParent(null)
       onShowToast(`Using ${name} for ${FOLDER_ROWS.find(row => row.kind === kind)?.label ?? 'saves'}`, 'success')
     } catch (error) {
       console.error('Failed to choose save folder:', error)
@@ -99,7 +129,7 @@ export function SaveFolderSettings({ expanded, onToggleExpanded, onShowToast }: 
       {expanded && (
         <div className="ml-4 space-y-4">
           <p className="text-gray-400 text-sm">
-            Choose a folder for each save. The browser shows the folder name, not the full path.
+            Choose a parent folder, then the save folder. Settings uses that parent to show more of the path. Folders chosen earlier keep the short name until you choose them again.
           </p>
           {!supported && (
             <p className="text-amber-400 text-sm">
@@ -110,11 +140,14 @@ export function SaveFolderSettings({ expanded, onToggleExpanded, onShowToast }: 
           {FOLDER_ROWS.map((row) => {
             const folderName = folderNames[row.kind]
             const busy = busyKind === row.kind
+            const foldersBack = SAVE_FOLDER_PATH_DEPTH[row.kind]
             return (
               <div key={row.kind} className="space-y-2">
                 <div>
                   <h5 className="text-sm font-medium text-white">{row.label}</h5>
-                  <p className="text-gray-400 text-xs mt-0.5">{row.hint}</p>
+                  <p className="text-gray-400 text-xs mt-0.5">
+                    {row.hint} Shows {foldersBack} folders back when a parent is stored.
+                  </p>
                 </div>
                 <p className="text-sm text-gray-300 truncate" title={folderName ?? undefined}>
                   {folderName ?? 'No folder chosen'}
@@ -122,8 +155,8 @@ export function SaveFolderSettings({ expanded, onToggleExpanded, onShowToast }: 
                 <div className="flex gap-2">
                   <Button
                     variant="secondary-outline"
-                    onClick={() => { void handlePick(row.kind) }}
-                    disabled={!supported || busyKind !== null}
+                    onClick={() => { void handlePickParent(row.kind) }}
+                    disabled={!supported || busyKind !== null || pendingParent !== null}
                     className="flex-1"
                     leftIcon={<FolderOpen size={16} />}
                   >
@@ -133,7 +166,7 @@ export function SaveFolderSettings({ expanded, onToggleExpanded, onShowToast }: 
                     <Button
                       variant="ghost"
                       onClick={() => { void handleClear(row.kind) }}
-                      disabled={busyKind !== null}
+                      disabled={busyKind !== null || pendingParent !== null}
                     >
                       Clear
                     </Button>
@@ -144,6 +177,44 @@ export function SaveFolderSettings({ expanded, onToggleExpanded, onShowToast }: 
           })}
         </div>
       )}
+
+      <BaseModal
+        isOpen={pendingParent !== null}
+        onClose={() => {
+          if (busyKind === null) setPendingParent(null)
+        }}
+        title="Choose the save folder"
+        size="md"
+        closeOnBackdropClick={busyKind === null}
+      >
+        {pendingParent && pendingRow && (
+          <div className="space-y-4">
+            <p className="text-gray-300 text-sm">
+              Parent folder: <span className="text-white">{pendingParent.parent.name}</span>.
+              Now choose the {pendingRow.label.toLowerCase()} folder. It should sit inside that parent so Settings can show {SAVE_FOLDER_PATH_DEPTH[pendingParent.kind]} folders back.
+            </p>
+            <div className="flex flex-col gap-2">
+              <Button
+                variant="primary"
+                onClick={() => { void handlePickSaveFolder() }}
+                disabled={busyKind !== null}
+                className="w-full"
+                leftIcon={<FolderOpen size={16} />}
+              >
+                {busyKind === pendingParent.kind ? 'Choosing...' : 'Choose save folder'}
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => setPendingParent(null)}
+                disabled={busyKind !== null}
+                className="w-full"
+              >
+                Cancel
+              </Button>
+            </div>
+          </div>
+        )}
+      </BaseModal>
     </div>
   )
 }

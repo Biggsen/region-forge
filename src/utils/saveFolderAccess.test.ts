@@ -2,9 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   clearAllSaveFolders,
   clearSaveFolder,
+  formatSaveFolderLabel,
   formatSavedFilesToast,
   loadSaveFolderNames,
   pickSaveFolder,
+  pickSaveFolderParent,
   resetSaveFolderMemoryForTests,
   saveFilesToConfiguredFolder,
 } from './saveFolderAccess'
@@ -74,12 +76,21 @@ function installMemoryIndexedDB(store: MemoryStore) {
   })
 }
 
-function createDirectoryHandle(name: string, files: Map<string, string>) {
-  return {
+function createDirectoryHandle(
+  name: string,
+  files: Map<string, string> = new Map(),
+  relativePaths: Map<FileSystemDirectoryHandle, string[] | null> = new Map()
+) {
+  const handle = {
     kind: 'directory' as const,
     name,
     queryPermission: vi.fn(async () => 'granted' as PermissionState),
     requestPermission: vi.fn(async () => 'granted' as PermissionState),
+    isSameEntry: async (other: FileSystemDirectoryHandle) => other.name === name && other.kind === 'directory',
+    resolve: async (other: FileSystemDirectoryHandle) => {
+      if (other.name === name) return []
+      return relativePaths.get(other) ?? null
+    },
     getFileHandle: vi.fn(async (filename: string) => ({
       kind: 'file' as const,
       name: filename,
@@ -91,6 +102,19 @@ function createDirectoryHandle(name: string, files: Map<string, string>) {
       }),
     })),
   }
+  return handle as typeof handle & FileSystemDirectoryHandle
+}
+
+async function pickFolderWithParent(
+  kind: 'saveProject' | 'exportRegions' | 'exportMeta',
+  parent: FileSystemDirectoryHandle,
+  folder: FileSystemDirectoryHandle
+) {
+  vi.stubGlobal('showDirectoryPicker', vi.fn()
+    .mockResolvedValueOnce(parent)
+    .mockResolvedValueOnce(folder))
+  await expect(pickSaveFolderParent(kind)).resolves.toBe(parent)
+  return pickSaveFolder(kind, parent)
 }
 
 describe('formatSavedFilesToast', () => {
@@ -101,6 +125,26 @@ describe('formatSavedFilesToast', () => {
   it('names two files and the folder', () => {
     expect(formatSavedFilesToast(['world-regions.yml', 'regions.yml'], 'WorldGuard')).toBe(
       'Saved world-regions.yml and regions.yml to WorldGuard'
+    )
+  })
+})
+
+describe('formatSaveFolderLabel', () => {
+  it('shows two folders back for project and meta folders', () => {
+    expect(formatSaveFolderLabel('saveProject', ['servers', 'world', 'projects', 'saves'])).toBe(
+      '…/world/projects/saves'
+    )
+    expect(formatSaveFolderLabel('exportMeta', ['world', 'plugin', 'meta'])).toBe(
+      'world/plugin/meta'
+    )
+  })
+
+  it('shows three folders back for regions.yml folders', () => {
+    expect(formatSaveFolderLabel('exportRegions', ['servers', 'world', 'plugins', 'WorldGuard'])).toBe(
+      'servers/world/plugins/WorldGuard'
+    )
+    expect(formatSaveFolderLabel('exportRegions', ['root', 'servers', 'world', 'plugins', 'WorldGuard'])).toBe(
+      '…/servers/world/plugins/WorldGuard'
     )
   })
 })
@@ -122,11 +166,11 @@ describe('save folder access', () => {
 
   it('writes files into the chosen folder', async () => {
     const files = new Map<string, string>()
-    const handle = createDirectoryHandle('WorldGuard', files)
-    vi.stubGlobal('showDirectoryPicker', vi.fn(async () => handle))
+    const folder = createDirectoryHandle('WorldGuard', files)
+    const parent = createDirectoryHandle('plugins', new Map(), new Map([[folder, ['WorldGuard']]]))
 
-    await expect(pickSaveFolder('exportRegions')).resolves.toBe('WorldGuard')
-    await expect(loadSaveFolderNames()).resolves.toMatchObject({ exportRegions: 'WorldGuard' })
+    await expect(pickFolderWithParent('exportRegions', parent, folder)).resolves.toBe('plugins/WorldGuard')
+    await expect(loadSaveFolderNames()).resolves.toMatchObject({ exportRegions: 'plugins/WorldGuard' })
 
     const result = await saveFilesToConfiguredFolder('exportRegions', [
       { filename: 'regions.yml', content: 'regions: {}' },
@@ -134,10 +178,25 @@ describe('save folder access', () => {
 
     expect(result).toEqual({
       status: 'saved',
-      folderName: 'WorldGuard',
+      folderName: 'plugins/WorldGuard',
       filenames: ['regions.yml'],
     })
     expect(files.get('regions.yml')).toBe('regions: {}')
+  })
+
+  it('keeps the short name for folders stored without a parent', async () => {
+    const folder = createDirectoryHandle('WorldGuard')
+    store.set('exportRegions', folder)
+
+    await expect(loadSaveFolderNames()).resolves.toMatchObject({ exportRegions: 'WorldGuard' })
+  })
+
+  it('falls back to the folder name when the parent does not contain it', async () => {
+    const folder = createDirectoryHandle('WorldGuard')
+    const parent = createDirectoryHandle('elsewhere')
+
+    await expect(pickFolderWithParent('exportRegions', parent, folder)).resolves.toBe('WorldGuard')
+    await expect(loadSaveFolderNames()).resolves.toMatchObject({ exportRegions: 'WorldGuard' })
   })
 
   it('returns unset when no folder is chosen', async () => {
@@ -148,29 +207,28 @@ describe('save folder access', () => {
   })
 
   it('clears a chosen folder', async () => {
-    const handle = createDirectoryHandle('Projects', new Map())
-    vi.stubGlobal('showDirectoryPicker', vi.fn(async () => handle))
-    await pickSaveFolder('saveProject')
+    const folder = createDirectoryHandle('Projects')
+    const parent = createDirectoryHandle('world', new Map(), new Map([[folder, ['Projects']]]))
+    await pickFolderWithParent('saveProject', parent, folder)
     await clearSaveFolder('saveProject')
     await expect(loadSaveFolderNames()).resolves.toMatchObject({ saveProject: null })
   })
 
   it('clears every chosen folder', async () => {
-    const projectHandle = createDirectoryHandle('Projects', new Map())
-    const regionsHandle = createDirectoryHandle('Regions', new Map())
-    const metaHandle = createDirectoryHandle('Meta', new Map())
-    vi.stubGlobal('showDirectoryPicker', vi.fn()
-      .mockResolvedValueOnce(projectHandle)
-      .mockResolvedValueOnce(regionsHandle)
-      .mockResolvedValueOnce(metaHandle))
+    const projectFolder = createDirectoryHandle('Projects')
+    const projectParent = createDirectoryHandle('world', new Map(), new Map([[projectFolder, ['Projects']]]))
+    const regionsFolder = createDirectoryHandle('Regions')
+    const regionsParent = createDirectoryHandle('plugins', new Map(), new Map([[regionsFolder, ['Regions']]]))
+    const metaFolder = createDirectoryHandle('Meta')
+    const metaParent = createDirectoryHandle('plugin', new Map(), new Map([[metaFolder, ['Meta']]]))
 
-    await pickSaveFolder('saveProject')
-    await pickSaveFolder('exportRegions')
-    await pickSaveFolder('exportMeta')
+    await pickFolderWithParent('saveProject', projectParent, projectFolder)
+    await pickFolderWithParent('exportRegions', regionsParent, regionsFolder)
+    await pickFolderWithParent('exportMeta', metaParent, metaFolder)
     await expect(loadSaveFolderNames()).resolves.toEqual({
-      saveProject: 'Projects',
-      exportRegions: 'Regions',
-      exportMeta: 'Meta',
+      saveProject: 'world/Projects',
+      exportRegions: 'plugins/Regions',
+      exportMeta: 'plugin/Meta',
     })
 
     await clearAllSaveFolders()

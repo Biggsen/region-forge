@@ -19,7 +19,18 @@ const PICKER_IDS: Record<SaveFolderKind, string> = {
   exportMeta: 'region-forge-export-meta',
 }
 
+const SAVE_FOLDER_KINDS: SaveFolderKind[] = ['saveProject', 'exportRegions', 'exportMeta']
+
+export const SAVE_FOLDER_PATH_DEPTH: Record<SaveFolderKind, number> = {
+  saveProject: 2,
+  exportRegions: 3,
+  exportMeta: 2,
+}
+
+type SaveFolderStoreKey = SaveFolderKind | `${SaveFolderKind}Parent`
+
 const memoryHandles = new Map<SaveFolderKind, FileSystemDirectoryHandle>()
+const memoryParentHandles = new Map<SaveFolderKind, FileSystemDirectoryHandle>()
 
 export const SAVE_FOLDERS_UPDATED_EVENT = 'saveFoldersUpdated'
 
@@ -40,6 +51,18 @@ export function formatSavedFilesToast(filenames: string[], folderName: string): 
     return `Saved ${filenames[0]} and ${filenames[1]} to ${folderName}`
   }
   return `Saved ${filenames.join(', ')} to ${folderName}`
+}
+
+export function formatSaveFolderLabel(kind: SaveFolderKind, segments: string[]): string {
+  if (segments.length === 0) return ''
+  const keep = SAVE_FOLDER_PATH_DEPTH[kind] + 1
+  const shown = segments.slice(-keep)
+  const label = shown.join('/')
+  return segments.length > shown.length ? `…/${label}` : label
+}
+
+function parentStoreKey(kind: SaveFolderKind): `${SaveFolderKind}Parent` {
+  return `${kind}Parent`
 }
 
 function isAbortError(error: unknown): boolean {
@@ -65,12 +88,12 @@ function openDatabase(): Promise<IDBDatabase> {
   })
 }
 
-async function idbGet(kind: SaveFolderKind): Promise<FileSystemDirectoryHandle | null> {
+async function idbGet(key: SaveFolderStoreKey): Promise<FileSystemDirectoryHandle | null> {
   const db = await openDatabase()
   try {
     return await new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readonly')
-      const request = tx.objectStore(STORE_NAME).get(kind)
+      const request = tx.objectStore(STORE_NAME).get(key)
       request.onsuccess = () => {
         resolve((request.result as FileSystemDirectoryHandle | undefined) ?? null)
       }
@@ -81,28 +104,28 @@ async function idbGet(kind: SaveFolderKind): Promise<FileSystemDirectoryHandle |
   }
 }
 
-async function idbPut(kind: SaveFolderKind, handle: FileSystemDirectoryHandle): Promise<void> {
+async function idbPut(key: SaveFolderStoreKey, handle: FileSystemDirectoryHandle): Promise<void> {
   const db = await openDatabase()
   try {
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readwrite')
       tx.oncomplete = () => resolve()
       tx.onerror = () => reject(tx.error ?? new Error('Could not store folder'))
-      tx.objectStore(STORE_NAME).put(handle, kind)
+      tx.objectStore(STORE_NAME).put(handle, key)
     })
   } finally {
     db.close()
   }
 }
 
-async function idbDelete(kind: SaveFolderKind): Promise<void> {
+async function idbDelete(key: SaveFolderStoreKey): Promise<void> {
   const db = await openDatabase()
   try {
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readwrite')
       tx.oncomplete = () => resolve()
       tx.onerror = () => reject(tx.error ?? new Error('Could not clear folder'))
-      tx.objectStore(STORE_NAME).delete(kind)
+      tx.objectStore(STORE_NAME).delete(key)
     })
   } finally {
     db.close()
@@ -139,12 +162,46 @@ async function readStoredHandle(kind: SaveFolderKind): Promise<FileSystemDirecto
   return null
 }
 
+async function readStoredParentHandle(kind: SaveFolderKind): Promise<FileSystemDirectoryHandle | null> {
+  const cached = memoryParentHandles.get(kind)
+  if (cached) return cached
+
+  try {
+    const stored = await idbGet(parentStoreKey(kind))
+    if (stored) {
+      memoryParentHandles.set(kind, stored)
+      return stored
+    }
+  } catch (error) {
+    console.error('Failed to load save folder parent:', error)
+  }
+  return null
+}
+
 async function writeStoredHandle(kind: SaveFolderKind, handle: FileSystemDirectoryHandle): Promise<void> {
   memoryHandles.set(kind, handle)
   try {
     await idbPut(kind, handle)
   } catch (error) {
     console.error('Failed to persist save folder:', error)
+  }
+}
+
+async function writeStoredParentHandle(kind: SaveFolderKind, handle: FileSystemDirectoryHandle): Promise<void> {
+  memoryParentHandles.set(kind, handle)
+  try {
+    await idbPut(parentStoreKey(kind), handle)
+  } catch (error) {
+    console.error('Failed to persist save folder parent:', error)
+  }
+}
+
+async function deleteStoredParentHandle(kind: SaveFolderKind): Promise<void> {
+  memoryParentHandles.delete(kind)
+  try {
+    await idbDelete(parentStoreKey(kind))
+  } catch (error) {
+    console.error('Failed to clear save folder parent:', error)
   }
 }
 
@@ -155,19 +212,32 @@ async function deleteStoredHandle(kind: SaveFolderKind): Promise<void> {
   } catch (error) {
     console.error('Failed to clear save folder:', error)
   }
+  await deleteStoredParentHandle(kind)
+}
+
+async function queryPermission(
+  handle: FileSystemDirectoryHandle,
+  mode: 'read' | 'readwrite'
+): Promise<PermissionState | null> {
+  if (typeof handle.queryPermission !== 'function') return 'granted'
+  return handle.queryPermission({ mode })
+}
+
+async function ensurePermission(
+  handle: FileSystemDirectoryHandle,
+  mode: 'read' | 'readwrite'
+): Promise<boolean> {
+  const current = await queryPermission(handle, mode)
+  if (current === 'granted') return true
+  if (typeof handle.requestPermission === 'function') {
+    const next = await handle.requestPermission({ mode })
+    return next === 'granted'
+  }
+  return current === null
 }
 
 async function ensureWritePermission(handle: FileSystemDirectoryHandle): Promise<boolean> {
-  const descriptor: FileSystemHandlePermissionDescriptor = { mode: 'readwrite' }
-  if (typeof handle.queryPermission === 'function') {
-    const current = await handle.queryPermission(descriptor)
-    if (current === 'granted') return true
-  }
-  if (typeof handle.requestPermission === 'function') {
-    const next = await handle.requestPermission(descriptor)
-    return next === 'granted'
-  }
-  return true
+  return ensurePermission(handle, 'readwrite')
 }
 
 async function writeFileToDirectory(
@@ -184,29 +254,92 @@ async function writeFileToDirectory(
   }
 }
 
+async function resolveFolderSegments(
+  parent: FileSystemDirectoryHandle,
+  folder: FileSystemDirectoryHandle
+): Promise<string[] | null> {
+  if (typeof parent.isSameEntry === 'function') {
+    try {
+      if (await parent.isSameEntry(folder)) return [folder.name]
+    } catch {
+      // Fall through to resolve().
+    }
+  }
+
+  if (typeof parent.resolve !== 'function') return null
+
+  const relative = await parent.resolve(folder)
+  if (relative === null) return null
+  if (relative.length === 0) return [folder.name]
+  return [parent.name, ...relative]
+}
+
+async function getSaveFolderLabel(
+  kind: SaveFolderKind,
+  folder: FileSystemDirectoryHandle
+): Promise<string> {
+  const parent = await readStoredParentHandle(kind)
+  if (!parent) return folder.name
+
+  try {
+    const permission = await queryPermission(parent, 'read')
+    if (permission !== 'granted' && permission !== null) return folder.name
+    const segments = await resolveFolderSegments(parent, folder)
+    if (!segments) return folder.name
+    return formatSaveFolderLabel(kind, segments)
+  } catch (error) {
+    console.error('Failed to resolve save folder path:', error)
+    return folder.name
+  }
+}
+
 export async function getSaveFolderName(kind: SaveFolderKind): Promise<string | null> {
   if (!isSaveFolderAccessSupported()) return null
   const handle = await readStoredHandle(kind)
-  return handle?.name ?? null
+  if (!handle) return null
+  return getSaveFolderLabel(kind, handle)
 }
 
 export async function loadSaveFolderNames(): Promise<SaveFolderNames> {
-  const kinds: SaveFolderKind[] = ['saveProject', 'exportRegions', 'exportMeta']
   const names = {
     saveProject: null,
     exportRegions: null,
     exportMeta: null,
   } as SaveFolderNames
 
-  await Promise.all(kinds.map(async (kind) => {
+  await Promise.all(SAVE_FOLDER_KINDS.map(async (kind) => {
     const handle = await readStoredHandle(kind)
-    names[kind] = handle?.name ?? null
+    names[kind] = handle ? await getSaveFolderLabel(kind, handle) : null
   }))
 
   return names
 }
 
-export async function pickSaveFolder(kind: SaveFolderKind): Promise<string | null> {
+export async function pickSaveFolderParent(kind: SaveFolderKind): Promise<FileSystemDirectoryHandle | null> {
+  if (!isSaveFolderAccessSupported() || !window.showDirectoryPicker) {
+    throw new Error('This browser cannot choose a save folder.')
+  }
+
+  try {
+    const handle = await window.showDirectoryPicker({
+      id: `${PICKER_IDS[kind]}-parent`,
+      mode: 'read',
+    })
+    const granted = await ensurePermission(handle, 'read')
+    if (!granted) {
+      throw new Error('Folder access was not granted.')
+    }
+    return handle
+  } catch (error) {
+    if (isAbortError(error)) return null
+    throw error
+  }
+}
+
+export async function pickSaveFolder(
+  kind: SaveFolderKind,
+  parent: FileSystemDirectoryHandle
+): Promise<string | null> {
   if (!isSaveFolderAccessSupported() || !window.showDirectoryPicker) {
     throw new Error('This browser cannot choose a save folder.')
   }
@@ -215,12 +348,22 @@ export async function pickSaveFolder(kind: SaveFolderKind): Promise<string | nul
     const handle = await window.showDirectoryPicker({
       id: PICKER_IDS[kind],
       mode: 'readwrite',
+      startIn: parent,
     })
     const granted = await ensureWritePermission(handle)
     if (!granted) {
       throw new Error('Folder access was not granted.')
     }
+
     await writeStoredHandle(kind, handle)
+
+    const segments = await resolveFolderSegments(parent, handle)
+    if (segments) {
+      await writeStoredParentHandle(kind, parent)
+      return formatSaveFolderLabel(kind, segments)
+    }
+
+    await deleteStoredParentHandle(kind)
     return handle.name
   } catch (error) {
     if (isAbortError(error)) return null
@@ -234,6 +377,7 @@ export async function clearSaveFolder(kind: SaveFolderKind): Promise<void> {
 
 export async function clearAllSaveFolders(): Promise<void> {
   memoryHandles.clear()
+  memoryParentHandles.clear()
   try {
     await idbClear()
   } catch (error) {
@@ -255,10 +399,12 @@ export async function saveFilesToConfiguredFolder(
     return { status: 'unset' }
   }
 
+  const folderName = await getSaveFolderLabel(kind, directory)
+
   try {
     const granted = await ensureWritePermission(directory)
     if (!granted) {
-      return { status: 'denied', folderName: directory.name }
+      return { status: 'denied', folderName }
     }
 
     for (const file of files) {
@@ -267,18 +413,19 @@ export async function saveFilesToConfiguredFolder(
 
     return {
       status: 'saved',
-      folderName: directory.name,
+      folderName,
       filenames: files.map(file => file.filename),
     }
   } catch (error) {
     console.error('Failed to save files to folder:', error)
     return {
       status: 'error',
-      message: `Could not save to ${directory.name}. Choose the folder again in Settings.`,
+      message: `Could not save to ${folderName}. Choose the folder again in Settings.`,
     }
   }
 }
 
 export function resetSaveFolderMemoryForTests(): void {
   memoryHandles.clear()
+  memoryParentHandles.clear()
 }
