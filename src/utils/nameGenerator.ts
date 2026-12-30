@@ -2050,64 +2050,205 @@ export function isValidOceanMonumentName(name: string): boolean {
   return false
 }
 
-// --- Overworld stronghold (buried stone halls, libraries, portal rooms) ---
+// --- Overworld stronghold (underground fortresses, libraries, and End-facing orders) ---
 
-type StrongholdPattern = (pools: StrongholdPools) => string
+const STRONGHOLD_ARCHITECTURE = [
+  'Stronghold', 'Citadel', 'Undercroft', 'Labyrinth', 'Library', 'Repository', 'Athenaeum',
+  'Bastille', 'Redoubt', 'Dungeon', 'Catacomb', 'Cloister', 'Scriptorium', 'Garrison', 'Passage'
+] as const
 
-interface StrongholdPools {
-  adjectives: string[]
-  nouns: string[]
-  names: string[]
-}
+const STRONGHOLD_ADJECTIVES = [
+  'Forbidden', 'Uncharted', 'Impenetrable', 'Ironbound', 'Stonebound', 'Keyless', 'Lightless',
+  'Endless', 'Unmapped', 'Inward', 'Subterranean', 'Forsworn', 'Unyielding', 'Unopened',
+  'Inaccessible', 'Interlocked', 'Concealed', 'Unbroken', 'Unmarked', 'Sequestered'
+] as const
 
-const strongholdPools: StrongholdPools = {
-  adjectives: [
-    'Mossbound', 'Buried', 'Silent', 'Forgotten', 'Sunken', 'Hollow', 'Sealed', 'Dim',
-    'Stonebound', 'Dusty', 'Quiet', 'Hidden', 'Deep', 'Cracked', 'Vaulted', 'Ironbound',
-    'Lanternlit', 'Weathered', 'Rooted', 'Unlit'
-  ],
-  nouns: [
-    'Hall', 'Archive', 'Library', 'Vault', 'Portal', 'Chamber', 'Gallery', 'Stair',
-    'Corridor', 'Repository', 'Antechamber', 'Labyrinth', 'Undercroft', 'Alcove', 'Stronghold'
-  ],
-  names: ['Eldric', 'Maelis', 'Corin', 'Sable', 'Irielle', 'Torven', 'Neris', 'Halden', 'Vesper', 'Quillon']
-}
+const STRONGHOLD_COMPOUNDS = [
+  'Endward', 'Stoneward', 'Lockdeep', 'Ironmaze', 'Oathbound', 'Riftward', 'Endwatch',
+  'Gateward', 'Stoneveil', 'Deepwarden', 'Lockward', 'Endreach', 'Oathstone', 'Mazeward', 'Farbound'
+] as const
 
-/** Adjective+noun is listed three times so it lands about 3:1 against "Noun of Name". */
-const strongholdPatterns: StrongholdPattern[] = [
-  (p) => `${pick(p.adjectives)} ${pick(p.nouns)}`,
-  (p) => `${pick(p.adjectives)} ${pick(p.nouns)}`,
-  (p) => `${pick(p.adjectives)} ${pick(p.nouns)}`,
-  (p) => `${pick(p.nouns)} of ${pick(p.names)}`
+const STRONGHOLD_ORDERS = [
+  'The Keepers', 'The Last Order', 'The Unwritten', 'The Watchers', 'The First Architects',
+  'The Gatekeepers', 'The Exiled', 'The Scribes', 'The Custodians', 'The Inner Circle',
+  'The Seekers', 'The Far Realm', 'The Final Eye', 'The Outer Realm', 'The Last Passage'
+] as const
+
+const STRONGHOLD_NAMES = [
+  'Aldren', 'Caedros', 'Merovan', 'Theron', 'Valdric', 'Osric', 'Asteron', 'Malrec',
+  'Edovar', 'Kaelric', 'Solvar', 'Rethan'
+] as const
+
+const STRONGHOLD_CURATED_NAMES = [
+  'The Last Door',
+  'The Twelve Eyes',
+  'The Unwritten Library',
+  'The Endless Stair',
+  'The Final Lock',
+  'The Road Beyond',
+  'The Unmapped Labyrinth',
+  'The Seventh Seal',
+  "The Architects' Prison",
+  'The Last Repository',
+  'The Door Beneath',
+  'The Forbidden Passage',
+  'The Unfinished Map',
+  'The Iron Testament',
+  'The Endward Order'
+] as const
+
+const STRONGHOLD_FALLBACK_NAME = 'The Last Door'
+
+const STRONGHOLD_ARCHITECTURE_SET = new Set<string>(STRONGHOLD_ARCHITECTURE)
+const STRONGHOLD_ADJECTIVE_SET = new Set<string>(STRONGHOLD_ADJECTIVES)
+const STRONGHOLD_COMPOUND_SET = new Set<string>(STRONGHOLD_COMPOUNDS)
+const STRONGHOLD_ORDER_SET = new Set<string>(STRONGHOLD_ORDERS)
+const STRONGHOLD_NAME_SET = new Set<string>(STRONGHOLD_NAMES)
+const STRONGHOLD_CURATED_SET = new Set<string>(STRONGHOLD_CURATED_NAMES)
+
+type StrongholdPatternId =
+  | 'compound_architecture'
+  | 'adj_architecture'
+  | 'architecture_of_order'
+  | 'architecture_of_name'
+  | 'curated'
+
+const STRONGHOLD_PATTERN_WEIGHTS: { id: StrongholdPatternId; weight: number }[] = [
+  { id: 'compound_architecture', weight: 30 },
+  { id: 'adj_architecture', weight: 20 },
+  { id: 'architecture_of_order', weight: 20 },
+  { id: 'architecture_of_name', weight: 15 },
+  { id: 'curated', weight: 15 },
 ]
 
+const STRONGHOLD_PATTERN_WEIGHT_TOTAL = STRONGHOLD_PATTERN_WEIGHTS.reduce(
+  (s, p) => s + p.weight,
+  0
+)
+
+function strongholdTokenNorm(token: string): string {
+  return token.toLowerCase().replace(/[^a-z']/g, '')
+}
+
+function strongholdContentWords(name: string): string[] {
+  return name
+    .split(/\s+/)
+    .map(strongholdTokenNorm)
+    .filter(token => token !== '' && token !== 'of' && token !== 'the')
+}
+
+function strongholdHasAwkwardRepetition(name: string): boolean {
+  const words = strongholdContentWords(name)
+  return new Set(words).size !== words.length
+}
+
+function strongholdArchitectureEchoesPhrase(architecture: string, phrase: string): boolean {
+  const architectureNorm = strongholdTokenNorm(architecture)
+  return phrase.split(/\s+/).some(token => strongholdTokenNorm(token) === architectureNorm)
+}
+
+function strongholdOrderWithoutArticle(order: string): string {
+  return order.replace(/^The\s+/, '')
+}
+
+function pickStrongholdWeightedPattern(): StrongholdPatternId {
+  let r = Math.random() * STRONGHOLD_PATTERN_WEIGHT_TOTAL
+  for (const { id, weight } of STRONGHOLD_PATTERN_WEIGHTS) {
+    r -= weight
+    if (r <= 0) return id
+  }
+  return STRONGHOLD_PATTERN_WEIGHTS[0].id
+}
+
+function buildStrongholdCandidate(pattern: StrongholdPatternId): string {
+  const architecture = () => pick(STRONGHOLD_ARCHITECTURE)
+  const adjective = () => pick(STRONGHOLD_ADJECTIVES)
+  const compound = () => pick(STRONGHOLD_COMPOUNDS)
+  const order = () => pick(STRONGHOLD_ORDERS)
+  const name = () => pick(STRONGHOLD_NAMES)
+
+  switch (pattern) {
+    case 'compound_architecture':
+      return `${compound()} ${architecture()}`
+    case 'adj_architecture':
+      return `${adjective()} ${architecture()}`
+    case 'architecture_of_order':
+      return `${architecture()} of the ${strongholdOrderWithoutArticle(order())}`
+    case 'architecture_of_name':
+      return `${architecture()} of ${name()}`
+    case 'curated':
+      return pick(STRONGHOLD_CURATED_NAMES)
+    default:
+      return STRONGHOLD_FALLBACK_NAME
+  }
+}
+
+/**
+ * Accepts only the weighted stronghold patterns. Rejects repeated content words
+ * and architecture echoes inside a following order phrase.
+ */
+export function isValidStrongholdName(name: string): boolean {
+  const trimmed = name.trim().replace(/\s+/g, ' ')
+  if (trimmed.length === 0) return false
+  if (strongholdHasAwkwardRepetition(trimmed)) return false
+
+  const tokens = trimmed.split(' ')
+  const norms = tokens.map(strongholdTokenNorm)
+  for (let i = 0; i < norms.length - 1; i++) {
+    if (norms[i] !== '' && norms[i] === norms[i + 1]) return false
+  }
+
+  if (STRONGHOLD_CURATED_SET.has(trimmed)) return true
+
+  if (tokens.length === 2) {
+    const [first, second] = tokens
+    if (!STRONGHOLD_ARCHITECTURE_SET.has(second)) return false
+    return STRONGHOLD_COMPOUND_SET.has(first) || STRONGHOLD_ADJECTIVE_SET.has(first)
+  }
+
+  const ofOrder = /^(.+) of the (.+)$/.exec(trimmed)
+  if (ofOrder) {
+    const architecture = ofOrder[1]
+    const order = `The ${ofOrder[2]}`
+    return STRONGHOLD_ARCHITECTURE_SET.has(architecture)
+      && STRONGHOLD_ORDER_SET.has(order)
+      && !strongholdArchitectureEchoesPhrase(architecture, order)
+  }
+
+  const ofName = /^(.+) of (.+)$/.exec(trimmed)
+  if (ofName) {
+    return STRONGHOLD_ARCHITECTURE_SET.has(ofName[1]) && STRONGHOLD_NAME_SET.has(ofName[2])
+  }
+
+  return false
+}
+
+function tryBuildStrongholdName(): string {
+  return buildStrongholdCandidate(pickStrongholdWeightedPattern()).replace(/\s+/g, ' ').trim()
+}
+
+const STRONGHOLD_MAX_ATTEMPTS = 64
+
 export function generateStrongholdName(): string {
-  return pick(strongholdPatterns)(strongholdPools)
+  for (let i = 0; i < STRONGHOLD_MAX_ATTEMPTS; i++) {
+    const candidate = tryBuildStrongholdName()
+    if (isValidStrongholdName(candidate)) return candidate
+  }
+  return STRONGHOLD_FALLBACK_NAME
 }
 
 export function generateStrongholdNames(count: number): string[] {
   const results = new Set<string>()
-  const maxAttempts = count * 50
+  const maxAttempts = Math.max(count * 200, 5000)
   let attempts = 0
   while (results.size < count && attempts < maxAttempts) {
-    results.add(generateStrongholdName())
     attempts++
+    const candidate = tryBuildStrongholdName()
+    if (isValidStrongholdName(candidate) && !results.has(candidate)) {
+      results.add(candidate)
+    }
   }
   return Array.from(results)
-}
-
-const STRONGHOLD_ADJECTIVES = new Set(strongholdPools.adjectives)
-const STRONGHOLD_NOUNS = new Set(strongholdPools.nouns)
-const STRONGHOLD_NAMES = new Set(strongholdPools.names)
-
-/** True when the name is `Adjective Noun` or `Noun of Name` from the stronghold pools. */
-export function isValidStrongholdName(name: string): boolean {
-  const ofParts = name.split(' of ')
-  if (ofParts.length === 2) {
-    return STRONGHOLD_NOUNS.has(ofParts[0]) && STRONGHOLD_NAMES.has(ofParts[1])
-  }
-  const parts = name.split(' ')
-  return parts.length === 2 && STRONGHOLD_ADJECTIVES.has(parts[0]) && STRONGHOLD_NOUNS.has(parts[1])
 }
 
 export {
