@@ -81,6 +81,7 @@ export function migrateRegionsForLegacyStructureIds(regions: Region[]): Region[]
 }
 
 export const YAML_RELEASES_STORAGE_KEY = 'mc-region-maker-yaml-releases'
+export const SPAWN_STORAGE_KEY = 'mc-region-maker-spawn'
 
 const STORAGE_KEYS = {
   MAP_STATE: 'mc-region-maker-map-state',
@@ -97,7 +98,8 @@ const STORAGE_KEYS = {
   HIGHLIGHT_MODE: 'mc-region-maker-highlight-mode',
   STRUCTURE_TABLE_SORT: 'mc-region-maker-structure-table-sort',
   ADVANCED_PANEL_SECTIONS: 'mc-region-maker-advanced-panel-sections',
-  YAML_RELEASES: YAML_RELEASES_STORAGE_KEY
+  YAML_RELEASES: YAML_RELEASES_STORAGE_KEY,
+  SPAWN: SPAWN_STORAGE_KEY
 }
 
 // Get image source URL for storage

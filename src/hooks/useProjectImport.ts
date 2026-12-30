@@ -108,12 +108,7 @@ export function useProjectImport({
       regions.setSelectedRegionId(null)
       worldName.updateWorldName(importData.worldName || 'world')
 
-      if (importData.spawnCoordinates) {
-        spawn.setSpawnCoordinates(importData.spawnCoordinates)
-        if (importData.spawnCoordinates.radius) {
-          spawn.setSpawnRadius(importData.spawnCoordinates.radius)
-        }
-      }
+      spawn.replaceSpawn(importData.spawnCoordinates ?? null)
 
       seedInfo.updateSeedInfo({
         seed: importData.seed,
