@@ -6,6 +6,13 @@ import { generateRegionYAML } from './polygonUtils'
 import { generateSubregionYAML, nameToRegionId, yamlSubregionRegionId } from './villageUtils'
 import { isStructureTypeAllowed } from './structureCompatibility'
 import { ExportSettings, loadExportSettings } from './persistenceUtils'
+import {
+  formatSavedFilesToast,
+  getSaveFolderName,
+  saveFilesToConfiguredFolder,
+  type SaveFolderKind,
+} from './saveFolderAccess'
+import { promptSaveDestination } from './saveDestinationPrompt'
 import yaml from 'js-yaml'
 import {
   currentProjectReleaseSnapshot,
@@ -57,11 +64,11 @@ export async function exportCompleteMap(
   seed?: string, 
   worldSize?: number, 
   imageSize?: { width: number; height: number }
-): Promise<void> {
+): Promise<boolean> {
   const effectiveImage = getEffectiveMapImage(mapState)
   if (!effectiveImage) {
     onShowToast('No map image loaded. Please load an image first.', 'error')
-    return
+    return false
   }
 
   try {
@@ -95,7 +102,7 @@ export async function exportCompleteMap(
       const userConfirmed = confirm(
         'The map image is from a different origin and cannot be embedded.\n\nContinue with export (image will be omitted)?'
       )
-      if (!userConfirmed) return
+      if (!userConfirmed) return false
     }
 
     const exportSettings = loadExportSettings()
@@ -106,7 +113,7 @@ export async function exportCompleteMap(
     } catch (error) {
       console.error('Failed to read YAML release history:', error)
       onShowToast('Could not read release history, so the project file was not saved.', 'error')
-      return
+      return false
     }
 
     const exportData: MapExportData = {
@@ -142,23 +149,21 @@ export async function exportCompleteMap(
     }
 
     const dataStr = JSON.stringify(exportData, null, 2)
-    const dataBlob = new Blob([dataStr], { type: 'application/json' })
-    
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(dataBlob)
     const worldNameSlug = worldName.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase()
     const date = new Date().toISOString().split('T')[0]
     const dimensionSlug = dimension || 'overworld'
-    link.download = `${worldNameSlug}-${dimensionSlug}-${date}-project.json`
-    link.click()
-    
-    URL.revokeObjectURL(link.href)
-    
-    // No toast - the browser's download dialog provides the necessary feedback
-    // We can't detect if the user actually saved or canceled the download
+    const filename = `${worldNameSlug}-${dimensionSlug}-${date}-project.json`
+
+    const delivered = await deliverExportedFiles(
+      'saveProject',
+      [{ filename, content: dataStr, mime: 'application/json' }],
+      onShowToast
+    )
+    return delivered === 'saved' || delivered === 'downloaded'
   } catch (error) {
     console.error('Error exporting complete map:', error)
     onShowToast('Failed to export complete map. Please try again.', 'error')
+    return false
   }
 }
 
@@ -275,8 +280,8 @@ export function buildRegionsYamlBody(
 }
 
 export type RegionsYamlExportResult =
-  | { status: 'downloaded'; yaml: string; generation: number }
-  | { status: 'empty' | 'cancelled' | 'storage' | 'conflict' }
+  | { status: 'downloaded' | 'saved'; yaml: string; generation: number }
+  | { status: 'empty' | 'cancelled' | 'storage' | 'conflict' | 'folder' }
 
 export type ExportRegionsYAMLOptions = {
   promptDescription?: (context: ReleaseDescriptionContext) => string | null | Promise<string | null>
@@ -289,6 +294,67 @@ function downloadTextFile(content: string, filename: string, mime: string): void
   link.download = filename
   link.click()
   URL.revokeObjectURL(link.href)
+}
+
+async function chooseSaveDestination(
+  kind: SaveFolderKind,
+  filenames: string[]
+): Promise<'stored' | 'custom' | 'cancel' | 'download'> {
+  const folderName = await getSaveFolderName(kind)
+  if (!folderName) return 'download'
+
+  return promptSaveDestination({ kind, folderName, filenames })
+}
+
+function downloadExportedFiles(files: Array<{ filename: string; content: string; mime: string }>): void {
+  for (const file of files) {
+    downloadTextFile(file.content, file.filename, file.mime)
+  }
+}
+
+async function deliverExportedFiles(
+  kind: SaveFolderKind,
+  files: Array<{ filename: string; content: string; mime: string }>,
+  onShowToast: (message: string, type: 'success' | 'error' | 'warning' | 'info') => void,
+  savedToast?: (folderName: string, filenames: string[]) => string,
+  destination?: 'stored' | 'custom' | 'cancel' | 'download'
+): Promise<'saved' | 'downloaded' | 'failed' | 'cancelled'> {
+  const choice = destination ?? await chooseSaveDestination(kind, files.map(file => file.filename))
+  if (choice === 'cancel') {
+    return 'cancelled'
+  }
+  if (choice === 'custom' || choice === 'download') {
+    downloadExportedFiles(files)
+    return 'downloaded'
+  }
+
+  const folderResult = await saveFilesToConfiguredFolder(
+    kind,
+    files.map(({ filename, content }) => ({ filename, content }))
+  )
+
+  if (folderResult.status === 'saved') {
+    onShowToast(
+      savedToast
+        ? savedToast(folderResult.folderName, folderResult.filenames)
+        : formatSavedFilesToast(folderResult.filenames, folderResult.folderName),
+      'success'
+    )
+    return 'saved'
+  }
+
+  if (folderResult.status === 'unset' || folderResult.status === 'unsupported') {
+    downloadExportedFiles(files)
+    return 'downloaded'
+  }
+
+  if (folderResult.status === 'denied') {
+    onShowToast(`Could not write to ${folderResult.folderName}. Choose the folder again in Settings.`, 'error')
+    return 'failed'
+  }
+
+  onShowToast(folderResult.message, 'error')
+  return 'failed'
 }
 
 function defaultReleaseDescriptionPrompt(context: ReleaseDescriptionContext): string | null {
@@ -354,13 +420,23 @@ export async function exportRegionsYAML(
     useGreetingsAndFarewells,
     greetingSize
   )
+  const datedName = `${exportFilenamePrefix(worldName, effectiveDimension)}-regions.yml`
+  let destination: 'stored' | 'custom' | 'cancel' | 'download' = 'download'
+  const promptDescription = options?.promptDescription ?? defaultReleaseDescriptionPrompt
+
   const published = await publishRegionsYaml({
     body,
     worldName,
     dimension: effectiveDimension,
     stats,
     appVersion: REGION_FORGE_APP_VERSION,
-    promptDescription: options?.promptDescription ?? defaultReleaseDescriptionPrompt,
+    promptDescription: async (context) => {
+      const description = await promptDescription(context)
+      if (description == null) return null
+      destination = await chooseSaveDestination('exportRegions', [datedName, 'regions.yml'])
+      if (destination === 'cancel') return null
+      return description
+    },
   })
 
   if (!published.ok) {
@@ -372,14 +448,27 @@ export async function exportRegionsYAML(
     return { status: published.reason }
   }
 
-  const datedName = `${exportFilenamePrefix(worldName, effectiveDimension)}-regions.yml`
-  downloadTextFile(published.yaml, datedName, 'text/yaml')
-  downloadTextFile(published.yaml, 'regions.yml', 'text/yaml')
-  return { status: 'downloaded', yaml: published.yaml, generation: published.generation }
+  const delivered = await deliverExportedFiles(
+    'exportRegions',
+    [
+      { filename: datedName, content: published.yaml, mime: 'text/yaml' },
+      { filename: 'regions.yml', content: published.yaml, mime: 'text/yaml' },
+    ],
+    onShowToast,
+    undefined,
+    destination
+  )
+  if (delivered === 'failed') {
+    return { status: 'folder' }
+  }
+  if (delivered === 'cancelled') {
+    return { status: 'cancelled' }
+  }
+  return { status: delivered, yaml: published.yaml, generation: published.generation }
 }
 
 /** Download the current regions body once, without writing a release. */
-export function exportTestRegionsYAML(
+export async function exportTestRegionsYAML(
   regions: Region[],
   onShowToast: (message: string, type: 'success' | 'error' | 'warning' | 'info') => void,
   includeVillages: boolean = true,
@@ -395,7 +484,7 @@ export function exportTestRegionsYAML(
   useGreetingsAndFarewells: boolean = false,
   greetingSize: 'large' | 'small' | 'chat' = 'large',
   includeChallengeLevelSubheading: boolean = false
-): { status: 'downloaded' | 'empty' } {
+): Promise<{ status: 'downloaded' | 'saved' | 'empty' | 'folder' | 'cancelled' }> {
   const effectiveDimension = dimension || 'overworld'
   const enabledRegions = regions.filter(region => !region.disabled)
 
@@ -440,9 +529,22 @@ export function exportTestRegionsYAML(
     '# Generation: unreleased',
     `# region-forge: export-type=regions-yml-test; dimension=${effectiveDimension}; regions=${stats.regionCount}; villages=${stats.villageCount}; structures=${stats.structureCount}; hearts=${stats.heartCount}; nerves=${stats.nerveCount}; souls=${stats.soulCount}; spawn=${stats.spawn}`,
   ].join('\n')
-  downloadTextFile(`${header}\n${body}`, 'regions-test.yml', 'text/yaml')
-  onShowToast('Downloaded regions-test.yml without creating a release.', 'info')
-  return { status: 'downloaded' }
+  const delivered = await deliverExportedFiles(
+    'exportRegions',
+    [{ filename: 'regions-test.yml', content: `${header}\n${body}`, mime: 'text/yaml' }],
+    onShowToast,
+    (folderName) => `Saved regions-test.yml to ${folderName} without creating a release.`
+  )
+  if (delivered === 'failed') {
+    return { status: 'folder' }
+  }
+  if (delivered === 'cancelled') {
+    return { status: 'cancelled' }
+  }
+  if (delivered === 'downloaded') {
+    onShowToast('Downloaded regions-test.yml without creating a release.', 'info')
+  }
+  return { status: delivered }
 }
 
 // Generate spawn region YAML
@@ -849,7 +951,7 @@ export function buildRegionsMetaRoot(params: BuildRegionsMetaParams): Record<str
   return root
 }
 
-export function exportRegionsMetaYAML(
+export async function exportRegionsMetaYAML(
   regions: Region[],
   dimension: 'overworld' | 'nether' | 'end',
   worldName: string,
@@ -863,7 +965,7 @@ export function exportRegionsMetaYAML(
   onShowToast: (message: string, type: 'success' | 'error' | 'warning' | 'info') => void,
   mapState?: MapState | null,
   excludeDescriptions?: boolean
-): void {
+): Promise<void> {
   const root = buildRegionsMetaRoot({
     regions,
     dimension,
@@ -888,12 +990,11 @@ export function exportRegionsMetaYAML(
   try {
     let yamlStr = yaml.dump(root, { lineWidth: -1, noRefs: true })
     yamlStr = convertDescriptionToLiteralBlock(yamlStr)
-    const blob = new Blob([yamlStr], { type: 'text/yaml' })
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(blob)
-    link.download = filename
-    link.click()
-    URL.revokeObjectURL(link.href)
+    await deliverExportedFiles(
+      'exportMeta',
+      [{ filename, content: yamlStr, mime: 'text/yaml' }],
+      onShowToast
+    )
   } catch {
     onShowToast(`Failed to generate ${filename}`, 'error')
   }

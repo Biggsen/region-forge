@@ -17,6 +17,7 @@ import { useAdvancedFeatures } from '../hooks/useAdvancedFeatures'
 import { useProjectImport } from '../hooks/useProjectImport'
 import { getSpawnExportData } from '../utils/spawnUtils'
 import { ImportConfirmationModal } from './ImportConfirmationModal'
+import { SaveDestinationModal } from './SaveDestinationModal'
 
 function MainAppContent() {
   const { regions, mapState, worldName, spawn, seedInfo, dimension, toast, regionForgeYaml } = useAppContext()
@@ -55,7 +56,7 @@ function MainAppContent() {
 
   const handleSave = async () => {
     const imageDetails = loadImageDetails()
-    await exportCompleteMap(
+    const saved = await exportCompleteMap(
       regions.regions,
       mapState.mapState,
       worldName.worldName,
@@ -66,7 +67,9 @@ function MainAppContent() {
       imageDetails?.worldSize,
       imageDetails?.imageSize
     )
-    markAsSaved()
+    if (saved) {
+      markAsSaved()
+    }
   }
 
   const handleTabChange = (tab: TabType) => {
@@ -136,6 +139,7 @@ function MainAppContent() {
           onConfirm={confirmImport}
           onCancel={cancelImport}
         />
+        <SaveDestinationModal />
         <ImportConfirmationModal
           isOpen={releaseConflict !== null}
           onConfirm={confirmReleaseConflict}

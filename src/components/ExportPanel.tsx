@@ -211,7 +211,7 @@ export function ExportPanel() {
         includeChallengeLevelSubheading,
         { promptDescription: askReleaseDescription }
       )
-      if (result.status === 'downloaded') {
+      if (result.status === 'downloaded' || result.status === 'saved') {
         regionForgeYaml.syncFromStorage()
       }
     } finally {
@@ -219,13 +219,13 @@ export function ExportPanel() {
     }
   }
 
-  const handleExportTestYAML = () => {
+  const handleExportTestYAML = async () => {
     if (exportInFlight.current) return
     exportInFlight.current = true
     try {
       const spawnData = getSpawnExportData(spawn.spawnState)
       const finalIncludeSpawnRegion = (dimension === 'nether' || dimension === 'end') ? false : includeSpawnRegion
-      exportTestRegionsYAML(
+      await exportTestRegionsYAML(
         regions.regions,
         toast.showToast,
         includeVillages,
@@ -247,9 +247,9 @@ export function ExportPanel() {
     }
   }
 
-  const handleExportRegionsMeta = () => {
+  const handleExportRegionsMeta = async () => {
     const finalIncludeSpawnRegion = dimension === 'nether' ? false : includeSpawnRegion
-    exportRegionsMetaYAML(
+    await exportRegionsMetaYAML(
       regions.regions,
       dimension,
       worldName.worldName,

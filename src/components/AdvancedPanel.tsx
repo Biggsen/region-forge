@@ -29,6 +29,7 @@ import { AmpActivationSection } from './ampActivation/AmpActivationSection'
 import { formatRegionLore } from '../utils/loreInstructionsUtils'
 import { MinecraftItemPicker } from './MinecraftItemPicker'
 import { ClearDataModal } from './ClearDataModal'
+import { SaveFolderSettings } from './SaveFolderSettings'
 import { RegionDescriptionModal } from './RegionDescriptionModal'
 import { DeleteSubregionModal } from './DeleteSubregionModal'
 import { BaseModal } from './BaseModal'
@@ -2341,6 +2342,8 @@ export function AdvancedPanel() {
             No regions available. Create at least one region first.
           </div>
         )}
+
+        <SaveFolderSettings onShowToast={toast.showToast} />
 
         {/* Clear Data Button - Bottom of panel */}
         <div className="mt-6 pt-4 border-t border-gunmetal">

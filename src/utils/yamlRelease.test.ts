@@ -248,7 +248,7 @@ describe('yaml release history', () => {
     expect(readReleaseState()?.releases.some((release) => release.generation === 99)).toBe(false)
   })
 
-  it('downloads one unreleased regions-test.yml and leaves release history alone', () => {
+  it('downloads one unreleased regions-test.yml and leaves release history alone', async () => {
     writeReleaseState({
       projectId: 'same-project',
       releases: [verifiedRelease(2, 'a'.repeat(64))],
@@ -258,7 +258,7 @@ describe('yaml release history', () => {
       names.push(this.download)
     })
     const writesBefore = releaseWrites
-    const result = exportTestRegionsYAML(
+    const result = await exportTestRegionsYAML(
       [region()],
       () => {},
       false,
