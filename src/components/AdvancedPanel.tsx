@@ -83,6 +83,35 @@ const DEFAULT_ADVANCED_PANEL_SECTIONS = {
   isRegionThemeExpanded: false,
   isLoreInstructionsExpanded: false,
   isAmpActivationExpanded: false,
+  isSettingsExpanded: false,
+  isWorldRegionsCategoryExpanded: true,
+  isExplorationCategoryExpanded: true,
+  isBiomeDataCategoryExpanded: true,
+  isLoreCategoryExpanded: true,
+  isAmpsCategoryExpanded: true,
+  isConfigurationCategoryExpanded: true,
+}
+
+function AdvancedCategoryHeader({
+  title,
+  expanded,
+  onToggle,
+}: {
+  title: string
+  expanded: boolean
+  onToggle: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={expanded}
+      className="flex w-full items-center gap-1 px-1 py-0.5 text-left text-[11px] font-semibold uppercase tracking-wider text-gray-500 transition-colors hover:text-gray-300"
+    >
+      <ChevronRight className={`h-3 w-3 shrink-0 transition-transform duration-200 ${expanded ? 'rotate-90' : ''}`} />
+      {title}
+    </button>
+  )
 }
 
 export function AdvancedPanel() {
@@ -137,6 +166,13 @@ export function AdvancedPanel() {
   const [isRegionThemeExpanded, setIsRegionThemeExpanded] = useState(savedSectionState.isRegionThemeExpanded)
   const [isLoreInstructionsExpanded, setIsLoreInstructionsExpanded] = useState(savedSectionState.isLoreInstructionsExpanded)
   const [isAmpActivationExpanded, setIsAmpActivationExpanded] = useState(savedSectionState.isAmpActivationExpanded)
+  const [isSettingsExpanded, setIsSettingsExpanded] = useState(savedSectionState.isSettingsExpanded)
+  const [isWorldRegionsCategoryExpanded, setIsWorldRegionsCategoryExpanded] = useState(savedSectionState.isWorldRegionsCategoryExpanded)
+  const [isExplorationCategoryExpanded, setIsExplorationCategoryExpanded] = useState(savedSectionState.isExplorationCategoryExpanded)
+  const [isBiomeDataCategoryExpanded, setIsBiomeDataCategoryExpanded] = useState(savedSectionState.isBiomeDataCategoryExpanded)
+  const [isLoreCategoryExpanded, setIsLoreCategoryExpanded] = useState(savedSectionState.isLoreCategoryExpanded)
+  const [isAmpsCategoryExpanded, setIsAmpsCategoryExpanded] = useState(savedSectionState.isAmpsCategoryExpanded)
+  const [isConfigurationCategoryExpanded, setIsConfigurationCategoryExpanded] = useState(savedSectionState.isConfigurationCategoryExpanded)
   const [loreSimplerMode, setLoreSimplerMode] = useState(false)
   const [expandedRegionCategories, setExpandedRegionCategories] = useState<Set<string>>(new Set())
   const [expandedWorldCategories, setExpandedWorldCategories] = useState<Set<string>>(new Set())
@@ -177,6 +213,13 @@ export function AdvancedPanel() {
       isRegionThemeExpanded,
       isLoreInstructionsExpanded,
       isAmpActivationExpanded,
+      isSettingsExpanded,
+      isWorldRegionsCategoryExpanded,
+      isExplorationCategoryExpanded,
+      isBiomeDataCategoryExpanded,
+      isLoreCategoryExpanded,
+      isAmpsCategoryExpanded,
+      isConfigurationCategoryExpanded,
     })
   }, [
     isOtherRegionTypesExpanded,
@@ -195,6 +238,13 @@ export function AdvancedPanel() {
     isRegionThemeExpanded,
     isLoreInstructionsExpanded,
     isAmpActivationExpanded,
+    isSettingsExpanded,
+    isWorldRegionsCategoryExpanded,
+    isExplorationCategoryExpanded,
+    isBiomeDataCategoryExpanded,
+    isLoreCategoryExpanded,
+    isAmpsCategoryExpanded,
+    isConfigurationCategoryExpanded,
   ])
 
   const toggleRegionCategory = (key: string) => {
@@ -657,6 +707,35 @@ export function AdvancedPanel() {
     toast.showToast(`Assigned Minecraft data to ${targets.length} region(s)`, 'success')
   }
 
+  const handleCloseAllPanels = () => {
+    setIsOtherRegionTypesExpanded(false)
+    setIsWaterExpanded(false)
+    setIsPluginsExpanded(false)
+    setIsVillagesExpanded(false)
+    setIsStructuresExpanded(false)
+    setIsImportExpanded(false)
+    setIsRegionSpecificExpanded(false)
+    setIsRegionNervesExpanded(false)
+    setIsRegionSoulsExpanded(false)
+    setIsRegionDescriptionExpanded(false)
+    setIsBiomeDataExpanded(false)
+    setIsWorldBiomeDataExpanded(false)
+    setIsMinecraftDataExpanded(false)
+    setIsRegionThemeExpanded(false)
+    setIsLoreInstructionsExpanded(false)
+    setIsAmpActivationExpanded(false)
+    setIsSettingsExpanded(false)
+    setIsWorldRegionsCategoryExpanded(false)
+    setIsExplorationCategoryExpanded(false)
+    setIsBiomeDataCategoryExpanded(false)
+    setIsLoreCategoryExpanded(false)
+    setIsAmpsCategoryExpanded(false)
+    setIsConfigurationCategoryExpanded(false)
+    setExpandedStructureAccordion(null)
+    setExpandedRegionCategories(new Set())
+    setExpandedWorldCategories(new Set())
+  }
+
   const handleClearData = () => {
     setShowClearDataModal(true)
   }
@@ -668,9 +747,26 @@ export function AdvancedPanel() {
 
   return (
     <div className="space-y-4">
-      <h3 className="text-lg font-semibold text-white mb-4">Advanced Tools</h3>
+      <div className="flex items-center justify-between mb-4">
+        <h3 className="text-lg font-semibold text-white">Advanced Tools</h3>
+        <button
+          type="button"
+          onClick={handleCloseAllPanels}
+          className="text-sm text-lapis-lazuli hover:text-lapis-lighter hover:underline transition-colors"
+        >
+          Close all
+        </button>
+      </div>
       
-      <div className="space-y-4">
+      <div className="space-y-2">
+        <div>
+          <AdvancedCategoryHeader
+            title="World & Regions"
+            expanded={isWorldRegionsCategoryExpanded}
+            onToggle={() => setIsWorldRegionsCategoryExpanded(v => !v)}
+          />
+          {isWorldRegionsCategoryExpanded && (
+          <div className="mt-1 space-y-1">
         {seedInfo.seedInfo.dimension !== 'nether' && seedInfo.seedInfo.dimension !== 'end' && (
           <div>
             <button
@@ -813,19 +909,19 @@ export function AdvancedPanel() {
           </div>
         )}
 
-        {/* Plugins */}
+        {/* Import Regions */}
         <div>
           <button
-            onClick={() => setIsPluginsExpanded(!isPluginsExpanded)}
+            onClick={() => setIsImportExpanded(!isImportExpanded)}
             className="flex items-center justify-between w-full text-left text-sm font-medium text-gray-300 mb-2 px-3 py-2 rounded-md border border-gunmetal bg-gray-700/50 hover:bg-gray-600/50 hover:text-white hover:border-gray-500 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-lapis-lazuli focus:border-lapis-lazuli"
           >
             <span className="flex items-center gap-2">
-              <Skull className="w-4 h-4" />
-              Levelled Mobs
+              <FolderOpen className="w-4 h-4" />
+              Import Regions
             </span>
             <svg
               className={`w-4 h-4 transition-transform duration-200 ${
-                isPluginsExpanded ? 'rotate-90' : ''
+                isImportExpanded ? 'rotate-90' : ''
               }`}
               fill="none"
               stroke="currentColor"
@@ -834,285 +930,45 @@ export function AdvancedPanel() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
             </svg>
           </button>
-          {isPluginsExpanded && (
-            <div className="space-y-4 ml-4">
+          {isImportExpanded && (
+            <div className="ml-4 space-y-4">
               <div className="space-y-2">
-                <h5 className="text-xs font-medium text-gray-400 uppercase tracking-wide">Region Challenge Level</h5>
+                <button
+                  onClick={triggerFileInput}
+                  disabled={isImporting}
+                  className="w-full bg-viridian hover:bg-viridian/80 disabled:bg-gray-400 text-white font-medium py-2 px-4 rounded-md transition-colors"
+                >
+                  {isImporting ? 'Importing...' : 'Import regions'}
+                </button>
 
-                {regions.selectedRegionId ? (
-                  <div className="space-y-2">
-                    <select
-                      value={regions.regions.find(r => r.id === regions.selectedRegionId)?.challengeLevel || 'easy'}
-                      onChange={(e) => regions.updateRegion(regions.selectedRegionId!, { challengeLevel: e.target.value as ChallengeLevel })}
-                      className="w-full bg-input-bg text-input-text px-3 py-2 rounded border border-input-border focus:border-lapis-lighter focus:outline-none placeholder:text-gray-500"
-                    >
-                      <option value="easy">Easy</option>
-                      <option value="normal">Normal</option>
-                      <option value="hard">Hard</option>
-                      <option value="severe">Severe</option>
-                      <option value="deadly">Deadly</option>
-                    </select>
-                  </div>
-                ) : (
-                  <div className="text-sm text-gray-400 p-3 bg-eerie-back/50 rounded-md">
-                    No region selected
+                <input
+                  ref={importFileInputRef}
+                  type="file"
+                  accept=".json"
+                  onChange={handleImport}
+                  className="hidden"
+                />
+
+                {importError && (
+                  <div className="bg-red-100 border border-red-400 text-red-700 px-3 py-2 rounded-md text-sm">
+                    {importError}
                   </div>
                 )}
               </div>
-              <div className="space-y-2">
-                <RegionActions
-                  regions={availableRegions}
-                  onRandomizeChallengeLevels={handleRandomizeChallengeLevels}
-                />
-              </div>
             </div>
           )}
         </div>
-
-        {/* Region Biome Data */}
+          </div>
+          )}
+        </div>
         <div>
-          <button
-            onClick={() => setIsBiomeDataExpanded(!isBiomeDataExpanded)}
-            className="flex items-center justify-between w-full text-left text-sm font-medium text-gray-300 mb-2 px-3 py-2 rounded-md border border-gunmetal bg-gray-700/50 hover:bg-gray-600/50 hover:text-white hover:border-gray-500 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-lapis-lazuli focus:border-lapis-lazuli"
-          >
-            <span className="flex items-center gap-2">
-              <TreePine className="w-4 h-4" />
-              Region Biome Data
-            </span>
-            <svg
-              className={`w-4 h-4 transition-transform duration-200 ${isBiomeDataExpanded ? 'rotate-90' : ''}`}
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-            </svg>
-          </button>
-          {isBiomeDataExpanded && (
-            <div className="ml-4 space-y-4">
-              {!selectedRegion ? (
-                <div className="text-sm text-gray-400 p-3 bg-eerie-back/50 rounded-md">
-                  Select a region to view its region biome data
-                </div>
-              ) : !biomeImage ? (
-                <div className="text-sm text-gray-400 p-3 bg-eerie-back/50 rounded-md">
-                  Load a biome map to view region biome data
-                </div>
-              ) : biomeBreakdown === null ? (
-                <p className="text-gray-400 text-sm">No pixels sampled. Set map origin and ensure the region overlaps the map.</p>
-              ) : biomeBreakdown.length === 0 ? (
-                <p className="text-gray-400 text-sm">No biomes detected.</p>
-              ) : (
-                (() => {
-                  const grouped = getGroupedLandVsSea(biomeBreakdown)
-                  return (
-                    <div className="space-y-3 text-sm">
-                      <p className="text-gray-400 text-xs">Biome breakdown for {selectedRegion.name}. Toggle to hide/show labels on map.</p>
-                      {grouped.land.total > 0 && (
-                        <div>
-                          <div className="font-medium text-gray-300 mb-1.5">Land {grouped.land.total}%</div>
-                          <div className="ml-3 space-y-1">
-                            {grouped.land.groups.map(({ category, percentage, biomes }) => {
-                              const key = `land-${category}`
-                              const isExpanded = expandedRegionCategories.has(key)
-                              return (
-                                <div key={key}>
-                                  <button
-                                    type="button"
-                                    onClick={() => toggleRegionCategory(key)}
-                                    className="flex items-center gap-1.5 w-full text-left text-gray-400 font-medium hover:text-gray-300 py-0.5 rounded"
-                                  >
-                                    <ChevronRight className={`w-4 h-4 transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}`} />
-                                    {category} {percentage}%
-                                  </button>
-                                  {isExpanded && (
-                                    <div className="ml-5 mt-1 space-y-0.5">
-                                      {biomes.map(({ biome, percentage: pct }) => {
-                                        const isHidden = biomeLabelVisibility.isBiomeLabelHidden(biome)
-                                        return (
-                                          <div key={biome} className="flex items-center gap-2">
-                                            <button
-                                              type="button"
-                                              onClick={() => biomeLabelVisibility.toggleBiomeLabel(biome)}
-                                              className="p-0.5 rounded hover:bg-gray-600 text-gray-400 hover:text-white transition-colors"
-                                              title={isHidden ? 'Show label on map' : 'Hide label on map'}
-                                            >
-                                              {isHidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                                            </button>
-                                            <span className={`flex-1 ${isHidden ? 'text-gray-500' : 'text-gray-300'}`}>{biome}</span>
-                                            <span className="text-gray-400 font-medium">{pct}%</span>
-                                          </div>
-                                        )
-                                      })}
-                                    </div>
-                                  )}
-                                </div>
-                              )
-                            })}
-                          </div>
-                        </div>
-                      )}
-                      {grouped.sea.total > 0 && (
-                        <div>
-                          <div className="font-medium text-gray-300 mb-1.5">Sea {grouped.sea.total}%</div>
-                          <div className="ml-3 space-y-1">
-                            {grouped.sea.groups.map(({ category, percentage, biomes }) => {
-                              const key = `sea-${category}`
-                              const isExpanded = expandedRegionCategories.has(key)
-                              return (
-                                <div key={key}>
-                                  <button
-                                    type="button"
-                                    onClick={() => toggleRegionCategory(key)}
-                                    className="flex items-center gap-1.5 w-full text-left text-gray-400 font-medium hover:text-gray-300 py-0.5 rounded"
-                                  >
-                                    <ChevronRight className={`w-4 h-4 transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}`} />
-                                    {category} {percentage}%
-                                  </button>
-                                  {isExpanded && (
-                                    <div className="ml-5 mt-1 space-y-0.5">
-                                      {biomes.map(({ biome, percentage: pct }) => {
-                                        const isHidden = biomeLabelVisibility.isBiomeLabelHidden(biome)
-                                        return (
-                                          <div key={biome} className="flex items-center gap-2">
-                                            <button
-                                              type="button"
-                                              onClick={() => biomeLabelVisibility.toggleBiomeLabel(biome)}
-                                              className="p-0.5 rounded hover:bg-gray-600 text-gray-400 hover:text-white transition-colors"
-                                              title={isHidden ? 'Show label on map' : 'Hide label on map'}
-                                            >
-                                              {isHidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                                            </button>
-                                            <span className={`flex-1 ${isHidden ? 'text-gray-500' : 'text-gray-300'}`}>{biome}</span>
-                                            <span className="text-gray-400 font-medium">{pct}%</span>
-                                          </div>
-                                        )
-                                      })}
-                                    </div>
-                                  )}
-                                </div>
-                              )
-                            })}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )
-                })()
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* World Biome Data */}
-        <div>
-          <button
-            onClick={() => setIsWorldBiomeDataExpanded(!isWorldBiomeDataExpanded)}
-            className="flex items-center justify-between w-full text-left text-sm font-medium text-gray-300 mb-2 px-3 py-2 rounded-md border border-gunmetal bg-gray-700/50 hover:bg-gray-600/50 hover:text-white hover:border-gray-500 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-lapis-lazuli focus:border-lapis-lazuli"
-          >
-            <span className="flex items-center gap-2">
-              <Globe className="w-4 h-4" />
-              World Biome Data
-            </span>
-            <svg
-              className={`w-4 h-4 transition-transform duration-200 ${isWorldBiomeDataExpanded ? 'rotate-90' : ''}`}
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-            </svg>
-          </button>
-          {isWorldBiomeDataExpanded && (
-            <div className="ml-4 space-y-4">
-              {!biomeImage ? (
-                <div className="text-sm text-gray-400 p-3 bg-eerie-back/50 rounded-md">
-                  Load a biome map to view world biome data
-                </div>
-              ) : worldBiomeBreakdown === null ? (
-                <p className="text-gray-400 text-sm">No pixels sampled.</p>
-              ) : worldBiomeBreakdown.length === 0 ? (
-                <p className="text-gray-400 text-sm">No biomes detected.</p>
-              ) : (
-                (() => {
-                  const grouped = getGroupedLandVsSea(worldBiomeBreakdown)
-                  return (
-                    <div className="space-y-3 text-sm">
-                      <p className="text-gray-400 text-xs">Biome breakdown for the entire loaded map.</p>
-                      {grouped.land.total > 0 && (
-                        <div>
-                          <div className="font-medium text-gray-300 mb-1.5">Land {grouped.land.total}%</div>
-                          <div className="ml-3 space-y-1">
-                            {grouped.land.groups.map(({ category, percentage, biomes }) => {
-                              const key = `land-${category}`
-                              const isExpanded = expandedWorldCategories.has(key)
-                              return (
-                                <div key={key}>
-                                  <button
-                                    type="button"
-                                    onClick={() => toggleWorldCategory(key)}
-                                    className="flex items-center gap-1.5 w-full text-left text-gray-400 font-medium hover:text-gray-300 py-0.5 rounded"
-                                  >
-                                    <ChevronRight className={`w-4 h-4 transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}`} />
-                                    {category} {percentage}%
-                                  </button>
-                                  {isExpanded && (
-                                    <div className="ml-5 mt-1 space-y-0.5">
-                                      {biomes.map(({ biome, percentage: pct }) => (
-                                        <div key={biome} className="flex items-center gap-2">
-                                          <span className="flex-1 text-gray-300">{biome}</span>
-                                          <span className="text-gray-400 font-medium">{pct}%</span>
-                                        </div>
-                                      ))}
-                                    </div>
-                                  )}
-                                </div>
-                              )
-                            })}
-                          </div>
-                        </div>
-                      )}
-                      {grouped.sea.total > 0 && (
-                        <div>
-                          <div className="font-medium text-gray-300 mb-1.5">Sea {grouped.sea.total}%</div>
-                          <div className="ml-3 space-y-1">
-                            {grouped.sea.groups.map(({ category, percentage, biomes }) => {
-                              const key = `sea-${category}`
-                              const isExpanded = expandedWorldCategories.has(key)
-                              return (
-                                <div key={key}>
-                                  <button
-                                    type="button"
-                                    onClick={() => toggleWorldCategory(key)}
-                                    className="flex items-center gap-1.5 w-full text-left text-gray-400 font-medium hover:text-gray-300 py-0.5 rounded"
-                                  >
-                                    <ChevronRight className={`w-4 h-4 transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}`} />
-                                    {category} {percentage}%
-                                  </button>
-                                  {isExpanded && (
-                                    <div className="ml-5 mt-1 space-y-0.5">
-                                      {biomes.map(({ biome, percentage: pct }) => (
-                                        <div key={biome} className="flex items-center gap-2">
-                                          <span className="flex-1 text-gray-300">{biome}</span>
-                                          <span className="text-gray-400 font-medium">{pct}%</span>
-                                        </div>
-                                      ))}
-                                    </div>
-                                  )}
-                                </div>
-                              )
-                            })}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )
-                })()
-              )}
-            </div>
-          )}
-        </div>
-
+          <AdvancedCategoryHeader
+            title="Exploration"
+            expanded={isExplorationCategoryExpanded}
+            onToggle={() => setIsExplorationCategoryExpanded(v => !v)}
+          />
+          {isExplorationCategoryExpanded && (
+          <div className="mt-1 space-y-1">
         {seedInfo.seedInfo.dimension !== 'nether' && (
             <div>
               {/* Villages */}
@@ -1906,21 +1762,29 @@ export function AdvancedPanel() {
               </div>
             )}
             </div>
-
-        {/* Import regions */}
+          </div>
+          )}
+        </div>
+        <div>
+          <AdvancedCategoryHeader
+            title="Biome & Minecraft Data"
+            expanded={isBiomeDataCategoryExpanded}
+            onToggle={() => setIsBiomeDataCategoryExpanded(v => !v)}
+          />
+          {isBiomeDataCategoryExpanded && (
+          <div className="mt-1 space-y-1">
+        {/* Region Biome Data */}
         <div>
           <button
-            onClick={() => setIsImportExpanded(!isImportExpanded)}
+            onClick={() => setIsBiomeDataExpanded(!isBiomeDataExpanded)}
             className="flex items-center justify-between w-full text-left text-sm font-medium text-gray-300 mb-2 px-3 py-2 rounded-md border border-gunmetal bg-gray-700/50 hover:bg-gray-600/50 hover:text-white hover:border-gray-500 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-lapis-lazuli focus:border-lapis-lazuli"
           >
             <span className="flex items-center gap-2">
-              <FolderOpen className="w-4 h-4" />
-              Import regions
+              <TreePine className="w-4 h-4" />
+              Region Biome Data
             </span>
             <svg
-              className={`w-4 h-4 transition-transform duration-200 ${
-                isImportExpanded ? 'rotate-90' : ''
-              }`}
+              className={`w-4 h-4 transition-transform duration-200 ${isBiomeDataExpanded ? 'rotate-90' : ''}`}
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -1928,47 +1792,134 @@ export function AdvancedPanel() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
             </svg>
           </button>
-          {isImportExpanded && (
+          {isBiomeDataExpanded && (
             <div className="ml-4 space-y-4">
-              <div className="space-y-2">
-                <button
-                  onClick={triggerFileInput}
-                  disabled={isImporting}
-                  className="w-full bg-viridian hover:bg-viridian/80 disabled:bg-gray-400 text-white font-medium py-2 px-4 rounded-md transition-colors"
-                >
-                  {isImporting ? 'Importing...' : 'Import regions'}
-                </button>
-
-                <input
-                  ref={importFileInputRef}
-                  type="file"
-                  accept=".json"
-                  onChange={handleImport}
-                  className="hidden"
-                />
-
-                {importError && (
-                  <div className="bg-red-100 border border-red-400 text-red-700 px-3 py-2 rounded-md text-sm">
-                    {importError}
-                  </div>
-                )}
-              </div>
+              {!selectedRegion ? (
+                <div className="text-sm text-gray-400 p-3 bg-eerie-back/50 rounded-md">
+                  Select a region to view its region biome data
+                </div>
+              ) : !biomeImage ? (
+                <div className="text-sm text-gray-400 p-3 bg-eerie-back/50 rounded-md">
+                  Load a biome map to view region biome data
+                </div>
+              ) : biomeBreakdown === null ? (
+                <p className="text-gray-400 text-sm">No pixels sampled. Set map origin and ensure the region overlaps the map.</p>
+              ) : biomeBreakdown.length === 0 ? (
+                <p className="text-gray-400 text-sm">No biomes detected.</p>
+              ) : (
+                (() => {
+                  const grouped = getGroupedLandVsSea(biomeBreakdown)
+                  return (
+                    <div className="space-y-3 text-sm">
+                      <p className="text-gray-400 text-xs">Biome breakdown for {selectedRegion.name}. Toggle to hide/show labels on map.</p>
+                      {grouped.land.total > 0 && (
+                        <div>
+                          <div className="font-medium text-gray-300 mb-1.5">Land {grouped.land.total}%</div>
+                          <div className="ml-3 space-y-1">
+                            {grouped.land.groups.map(({ category, percentage, biomes }) => {
+                              const key = `land-${category}`
+                              const isExpanded = expandedRegionCategories.has(key)
+                              return (
+                                <div key={key}>
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleRegionCategory(key)}
+                                    className="flex items-center gap-1.5 w-full text-left text-gray-400 font-medium hover:text-gray-300 py-0.5 rounded"
+                                  >
+                                    <ChevronRight className={`w-4 h-4 transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}`} />
+                                    {category} {percentage}%
+                                  </button>
+                                  {isExpanded && (
+                                    <div className="ml-5 mt-1 space-y-0.5">
+                                      {biomes.map(({ biome, percentage: pct }) => {
+                                        const isHidden = biomeLabelVisibility.isBiomeLabelHidden(biome)
+                                        return (
+                                          <div key={biome} className="flex items-center gap-2">
+                                            <button
+                                              type="button"
+                                              onClick={() => biomeLabelVisibility.toggleBiomeLabel(biome)}
+                                              className="p-0.5 rounded hover:bg-gray-600 text-gray-400 hover:text-white transition-colors"
+                                              title={isHidden ? 'Show label on map' : 'Hide label on map'}
+                                            >
+                                              {isHidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                            </button>
+                                            <span className={`flex-1 ${isHidden ? 'text-gray-500' : 'text-gray-300'}`}>{biome}</span>
+                                            <span className="text-gray-400 font-medium">{pct}%</span>
+                                          </div>
+                                        )
+                                      })}
+                                    </div>
+                                  )}
+                                </div>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      )}
+                      {grouped.sea.total > 0 && (
+                        <div>
+                          <div className="font-medium text-gray-300 mb-1.5">Sea {grouped.sea.total}%</div>
+                          <div className="ml-3 space-y-1">
+                            {grouped.sea.groups.map(({ category, percentage, biomes }) => {
+                              const key = `sea-${category}`
+                              const isExpanded = expandedRegionCategories.has(key)
+                              return (
+                                <div key={key}>
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleRegionCategory(key)}
+                                    className="flex items-center gap-1.5 w-full text-left text-gray-400 font-medium hover:text-gray-300 py-0.5 rounded"
+                                  >
+                                    <ChevronRight className={`w-4 h-4 transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}`} />
+                                    {category} {percentage}%
+                                  </button>
+                                  {isExpanded && (
+                                    <div className="ml-5 mt-1 space-y-0.5">
+                                      {biomes.map(({ biome, percentage: pct }) => {
+                                        const isHidden = biomeLabelVisibility.isBiomeLabelHidden(biome)
+                                        return (
+                                          <div key={biome} className="flex items-center gap-2">
+                                            <button
+                                              type="button"
+                                              onClick={() => biomeLabelVisibility.toggleBiomeLabel(biome)}
+                                              className="p-0.5 rounded hover:bg-gray-600 text-gray-400 hover:text-white transition-colors"
+                                              title={isHidden ? 'Show label on map' : 'Hide label on map'}
+                                            >
+                                              {isHidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                            </button>
+                                            <span className={`flex-1 ${isHidden ? 'text-gray-500' : 'text-gray-300'}`}>{biome}</span>
+                                            <span className="text-gray-400 font-medium">{pct}%</span>
+                                          </div>
+                                        )
+                                      })}
+                                    </div>
+                                  )}
+                                </div>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })()
+              )}
             </div>
           )}
         </div>
 
-        {/* Region Description */}
+        {/* World Biome Data */}
         <div>
           <button
-            onClick={() => setIsRegionDescriptionExpanded(!isRegionDescriptionExpanded)}
+            onClick={() => setIsWorldBiomeDataExpanded(!isWorldBiomeDataExpanded)}
             className="flex items-center justify-between w-full text-left text-sm font-medium text-gray-300 mb-2 px-3 py-2 rounded-md border border-gunmetal bg-gray-700/50 hover:bg-gray-600/50 hover:text-white hover:border-gray-500 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-lapis-lazuli focus:border-lapis-lazuli"
           >
             <span className="flex items-center gap-2">
-              <FileText className="w-4 h-4" />
-              Region Description
+              <Globe className="w-4 h-4" />
+              World Biome Data
             </span>
             <svg
-              className={`w-4 h-4 transition-transform duration-200 ${isRegionDescriptionExpanded ? 'rotate-90' : ''}`}
+              className={`w-4 h-4 transition-transform duration-200 ${isWorldBiomeDataExpanded ? 'rotate-90' : ''}`}
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -1976,59 +1927,92 @@ export function AdvancedPanel() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
             </svg>
           </button>
-          {isRegionDescriptionExpanded && (
+          {isWorldBiomeDataExpanded && (
             <div className="ml-4 space-y-4">
-              {regions.selectedRegionId ? (
-                <div className="space-y-2">
-                  {(() => {
-                    const selectedRegion = regions.regions.find(r => r.id === regions.selectedRegionId)
-                    if (!selectedRegion) return null
-                    return (
-                      <>
-                        {selectedRegion.description ? (
-                          <div>
-                            <label className="block text-sm font-medium text-gray-300 mb-1">Region Description</label>
-                            <p className="text-sm text-white px-3 py-2 bg-black rounded border border-gunmetal whitespace-pre-wrap">
-                              {selectedRegion.description}
-                            </p>
-                          </div>
-                        ) : null}
-                        <div className="flex gap-2">
-                          <Button
-                            variant="secondary"
-                            onClick={() => setShowDescriptionModal(true)}
-                            leftIcon={<FileText size={16} />}
-                            className="flex-1 justify-start"
-                          >
-                            {selectedRegion.description ? 'Edit Region Description' : 'Add Region Description'}
-                          </Button>
-                          {selectedRegion.description && (
-                            <Button
-                              variant="secondary-outline"
-                              onClick={() => regions.updateRegion(regions.selectedRegionId!, { description: undefined })}
-                            >
-                              Remove
-                            </Button>
-                          )}
-                        </div>
-                      </>
-                    )
-                  })()}
+              {!biomeImage ? (
+                <div className="text-sm text-gray-400 p-3 bg-eerie-back/50 rounded-md">
+                  Load a biome map to view world biome data
                 </div>
+              ) : worldBiomeBreakdown === null ? (
+                <p className="text-gray-400 text-sm">No pixels sampled.</p>
+              ) : worldBiomeBreakdown.length === 0 ? (
+                <p className="text-gray-400 text-sm">No biomes detected.</p>
               ) : (
-                <div className="text-sm text-gray-400 pb-3 bg-eerie-back/50 rounded-md">
-                  No region selected
-                </div>
+                (() => {
+                  const grouped = getGroupedLandVsSea(worldBiomeBreakdown)
+                  return (
+                    <div className="space-y-3 text-sm">
+                      <p className="text-gray-400 text-xs">Biome breakdown for the entire loaded map.</p>
+                      {grouped.land.total > 0 && (
+                        <div>
+                          <div className="font-medium text-gray-300 mb-1.5">Land {grouped.land.total}%</div>
+                          <div className="ml-3 space-y-1">
+                            {grouped.land.groups.map(({ category, percentage, biomes }) => {
+                              const key = `land-${category}`
+                              const isExpanded = expandedWorldCategories.has(key)
+                              return (
+                                <div key={key}>
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleWorldCategory(key)}
+                                    className="flex items-center gap-1.5 w-full text-left text-gray-400 font-medium hover:text-gray-300 py-0.5 rounded"
+                                  >
+                                    <ChevronRight className={`w-4 h-4 transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}`} />
+                                    {category} {percentage}%
+                                  </button>
+                                  {isExpanded && (
+                                    <div className="ml-5 mt-1 space-y-0.5">
+                                      {biomes.map(({ biome, percentage: pct }) => (
+                                        <div key={biome} className="flex items-center gap-2">
+                                          <span className="flex-1 text-gray-300">{biome}</span>
+                                          <span className="text-gray-400 font-medium">{pct}%</span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      )}
+                      {grouped.sea.total > 0 && (
+                        <div>
+                          <div className="font-medium text-gray-300 mb-1.5">Sea {grouped.sea.total}%</div>
+                          <div className="ml-3 space-y-1">
+                            {grouped.sea.groups.map(({ category, percentage, biomes }) => {
+                              const key = `sea-${category}`
+                              const isExpanded = expandedWorldCategories.has(key)
+                              return (
+                                <div key={key}>
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleWorldCategory(key)}
+                                    className="flex items-center gap-1.5 w-full text-left text-gray-400 font-medium hover:text-gray-300 py-0.5 rounded"
+                                  >
+                                    <ChevronRight className={`w-4 h-4 transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}`} />
+                                    {category} {percentage}%
+                                  </button>
+                                  {isExpanded && (
+                                    <div className="ml-5 mt-1 space-y-0.5">
+                                      {biomes.map(({ biome, percentage: pct }) => (
+                                        <div key={biome} className="flex items-center gap-2">
+                                          <span className="flex-1 text-gray-300">{biome}</span>
+                                          <span className="text-gray-400 font-medium">{pct}%</span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })()
               )}
-                <Button
-                  variant="secondary"
-                  onClick={handleCopyAllDescriptions}
-                  disabled={regionsWithDescriptions.length === 0}
-                  className="w-full"
-                  leftIcon={<ClipboardCopy size={16} />}
-                >
-                  Copy all descriptions
-                </Button>
             </div>
           )}
         </div>
@@ -2133,6 +2117,92 @@ export function AdvancedPanel() {
                   Assign random to all regions
                 </Button>
               </div>
+            </div>
+          )}
+        </div>
+          </div>
+          )}
+        </div>
+        <div>
+          <AdvancedCategoryHeader
+            title="Lore & Identity"
+            expanded={isLoreCategoryExpanded}
+            onToggle={() => setIsLoreCategoryExpanded(v => !v)}
+          />
+          {isLoreCategoryExpanded && (
+          <div className="mt-1 space-y-1">
+        {/* Region Description */}
+        <div>
+          <button
+            onClick={() => setIsRegionDescriptionExpanded(!isRegionDescriptionExpanded)}
+            className="flex items-center justify-between w-full text-left text-sm font-medium text-gray-300 mb-2 px-3 py-2 rounded-md border border-gunmetal bg-gray-700/50 hover:bg-gray-600/50 hover:text-white hover:border-gray-500 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-lapis-lazuli focus:border-lapis-lazuli"
+          >
+            <span className="flex items-center gap-2">
+              <FileText className="w-4 h-4" />
+              Region Description
+            </span>
+            <svg
+              className={`w-4 h-4 transition-transform duration-200 ${isRegionDescriptionExpanded ? 'rotate-90' : ''}`}
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+            </svg>
+          </button>
+          {isRegionDescriptionExpanded && (
+            <div className="ml-4 space-y-4">
+              {regions.selectedRegionId ? (
+                <div className="space-y-2">
+                  {(() => {
+                    const selectedRegion = regions.regions.find(r => r.id === regions.selectedRegionId)
+                    if (!selectedRegion) return null
+                    return (
+                      <>
+                        {selectedRegion.description ? (
+                          <div>
+                            <label className="block text-sm font-medium text-gray-300 mb-1">Region Description</label>
+                            <p className="text-sm text-white px-3 py-2 bg-black rounded border border-gunmetal whitespace-pre-wrap">
+                              {selectedRegion.description}
+                            </p>
+                          </div>
+                        ) : null}
+                        <div className="flex gap-2">
+                          <Button
+                            variant="secondary"
+                            onClick={() => setShowDescriptionModal(true)}
+                            leftIcon={<FileText size={16} />}
+                            className="flex-1 justify-start"
+                          >
+                            {selectedRegion.description ? 'Edit Region Description' : 'Add Region Description'}
+                          </Button>
+                          {selectedRegion.description && (
+                            <Button
+                              variant="secondary-outline"
+                              onClick={() => regions.updateRegion(regions.selectedRegionId!, { description: undefined })}
+                            >
+                              Remove
+                            </Button>
+                          )}
+                        </div>
+                      </>
+                    )
+                  })()}
+                </div>
+              ) : (
+                <div className="text-sm text-gray-400 pb-3 bg-eerie-back/50 rounded-md">
+                  No region selected
+                </div>
+              )}
+                <Button
+                  variant="secondary"
+                  onClick={handleCopyAllDescriptions}
+                  disabled={regionsWithDescriptions.length === 0}
+                  className="w-full"
+                  leftIcon={<ClipboardCopy size={16} />}
+                >
+                  Copy all descriptions
+                </Button>
             </div>
           )}
         </div>
@@ -2310,7 +2380,17 @@ export function AdvancedPanel() {
             </div>
           )}
         </div>
-
+          </div>
+          )}
+        </div>
+        <div>
+          <AdvancedCategoryHeader
+            title="AMPs"
+            expanded={isAmpsCategoryExpanded}
+            onToggle={() => setIsAmpsCategoryExpanded(v => !v)}
+          />
+          {isAmpsCategoryExpanded && (
+          <div className="mt-1 space-y-1">
         <RegionAnchorSection
           config={HEART_ANCHOR_CONFIG}
           expanded={isRegionSpecificExpanded}
@@ -2336,14 +2416,87 @@ export function AdvancedPanel() {
           expanded={isAmpActivationExpanded}
           onToggleExpanded={() => setIsAmpActivationExpanded(v => !v)}
         />
+          </div>
+          )}
+        </div>
+        <div>
+          <AdvancedCategoryHeader
+            title="Configuration"
+            expanded={isConfigurationCategoryExpanded}
+            onToggle={() => setIsConfigurationCategoryExpanded(v => !v)}
+          />
+          {isConfigurationCategoryExpanded && (
+          <div className="mt-1 space-y-1">
+        {/* Plugins */}
+        <div>
+          <button
+            onClick={() => setIsPluginsExpanded(!isPluginsExpanded)}
+            className="flex items-center justify-between w-full text-left text-sm font-medium text-gray-300 mb-2 px-3 py-2 rounded-md border border-gunmetal bg-gray-700/50 hover:bg-gray-600/50 hover:text-white hover:border-gray-500 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-lapis-lazuli focus:border-lapis-lazuli"
+          >
+            <span className="flex items-center gap-2">
+              <Skull className="w-4 h-4" />
+              Levelled Mobs
+            </span>
+            <svg
+              className={`w-4 h-4 transition-transform duration-200 ${
+                isPluginsExpanded ? 'rotate-90' : ''
+              }`}
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+            </svg>
+          </button>
+          {isPluginsExpanded && (
+            <div className="space-y-4 ml-4">
+              <div className="space-y-2">
+                <h5 className="text-xs font-medium text-gray-400 uppercase tracking-wide">Region Challenge Level</h5>
+
+                {regions.selectedRegionId ? (
+                  <div className="space-y-2">
+                    <select
+                      value={regions.regions.find(r => r.id === regions.selectedRegionId)?.challengeLevel || 'easy'}
+                      onChange={(e) => regions.updateRegion(regions.selectedRegionId!, { challengeLevel: e.target.value as ChallengeLevel })}
+                      className="w-full bg-input-bg text-input-text px-3 py-2 rounded border border-input-border focus:border-lapis-lighter focus:outline-none placeholder:text-gray-500"
+                    >
+                      <option value="easy">Easy</option>
+                      <option value="normal">Normal</option>
+                      <option value="hard">Hard</option>
+                      <option value="severe">Severe</option>
+                      <option value="deadly">Deadly</option>
+                    </select>
+                  </div>
+                ) : (
+                  <div className="text-sm text-gray-400 p-3 bg-eerie-back/50 rounded-md">
+                    No region selected
+                  </div>
+                )}
+              </div>
+              <div className="space-y-2">
+                <RegionActions
+                  regions={availableRegions}
+                  onRandomizeChallengeLevels={handleRandomizeChallengeLevels}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+
+        <SaveFolderSettings
+          expanded={isSettingsExpanded}
+          onToggleExpanded={() => setIsSettingsExpanded(v => !v)}
+          onShowToast={toast.showToast}
+        />
+          </div>
+          )}
+        </div>
 
         {availableRegions.length === 0 && (
           <div className="text-orange-400 text-sm">
             No regions available. Create at least one region first.
           </div>
         )}
-
-        <SaveFolderSettings onShowToast={toast.showToast} />
 
         {/* Clear Data Button - Bottom of panel */}
         <div className="mt-6 pt-4 border-t border-gunmetal">
@@ -2356,7 +2509,7 @@ export function AdvancedPanel() {
           >
             Clear All Data
           </Button>
-        </div>
+      </div>
       </div>
 
       {editingBoundary && (() => {

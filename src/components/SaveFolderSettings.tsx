@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { FolderOpen } from 'lucide-react'
+import { FolderOpen, Settings } from 'lucide-react'
 import { Button } from './Button'
 import {
   clearSaveFolder,
@@ -23,10 +23,12 @@ const EMPTY_NAMES: SaveFolderNames = {
 }
 
 interface SaveFolderSettingsProps {
+  expanded: boolean
+  onToggleExpanded: () => void
   onShowToast: (message: string, type: 'success' | 'error' | 'warning' | 'info') => void
 }
 
-export function SaveFolderSettings({ onShowToast }: SaveFolderSettingsProps) {
+export function SaveFolderSettings({ expanded, onToggleExpanded, onShowToast }: SaveFolderSettingsProps) {
   const supported = isSaveFolderAccessSupported()
   const [folderNames, setFolderNames] = useState<SaveFolderNames>(EMPTY_NAMES)
   const [busyKind, setBusyKind] = useState<SaveFolderKind | null>(null)
@@ -70,54 +72,72 @@ export function SaveFolderSettings({ onShowToast }: SaveFolderSettingsProps) {
   }
 
   return (
-    <div className="mt-6 pt-4 border-t border-gunmetal space-y-4">
-      <div>
-        <h4 className="text-md font-medium text-white">Settings</h4>
-        <p className="text-gray-400 text-sm mt-1">
-          Choose a folder for each save. The browser shows the folder name, not the full path.
-        </p>
-        {!supported && (
-          <p className="text-amber-400 text-sm mt-2">
-            This browser cannot write to a chosen folder. Saves will keep using downloads.
+    <div>
+      <button
+        onClick={onToggleExpanded}
+        className="flex items-center justify-between w-full text-left text-sm font-medium text-gray-300 mb-2 px-3 py-2 rounded-md border border-gunmetal bg-gray-700/50 hover:bg-gray-600/50 hover:text-white hover:border-gray-500 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-lapis-lazuli focus:border-lapis-lazuli"
+      >
+        <span className="flex items-center gap-2">
+          <Settings className="w-4 h-4" />
+          Settings
+        </span>
+        <svg
+          className={`w-4 h-4 transition-transform duration-200 ${expanded ? 'rotate-90' : ''}`}
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+        </svg>
+      </button>
+      {expanded && (
+        <div className="ml-4 space-y-4">
+          <p className="text-gray-400 text-sm">
+            Choose a folder for each save. The browser shows the folder name, not the full path.
           </p>
-        )}
-      </div>
-
-      {FOLDER_ROWS.map((row) => {
-        const folderName = folderNames[row.kind]
-        const busy = busyKind === row.kind
-        return (
-          <div key={row.kind} className="space-y-2">
-            <div>
-              <h5 className="text-sm font-medium text-white">{row.label}</h5>
-              <p className="text-gray-400 text-xs mt-0.5">{row.hint}</p>
-            </div>
-            <p className="text-sm text-gray-300 truncate" title={folderName ?? undefined}>
-              {folderName ?? 'No folder chosen'}
+          {!supported && (
+            <p className="text-amber-400 text-sm">
+              This browser cannot write to a chosen folder. Saves will keep using downloads.
             </p>
-            <div className="flex gap-2">
-              <Button
-                variant="secondary-outline"
-                onClick={() => { void handlePick(row.kind) }}
-                disabled={!supported || busyKind !== null}
-                className="flex-1"
-                leftIcon={<FolderOpen size={16} />}
-              >
-                {busy ? 'Choosing...' : folderName ? 'Change folder' : 'Choose folder'}
-              </Button>
-              {folderName && (
-                <Button
-                  variant="ghost"
-                  onClick={() => { void handleClear(row.kind) }}
-                  disabled={busyKind !== null}
-                >
-                  Clear
-                </Button>
-              )}
-            </div>
-          </div>
-        )
-      })}
+          )}
+
+          {FOLDER_ROWS.map((row) => {
+            const folderName = folderNames[row.kind]
+            const busy = busyKind === row.kind
+            return (
+              <div key={row.kind} className="space-y-2">
+                <div>
+                  <h5 className="text-sm font-medium text-white">{row.label}</h5>
+                  <p className="text-gray-400 text-xs mt-0.5">{row.hint}</p>
+                </div>
+                <p className="text-sm text-gray-300 truncate" title={folderName ?? undefined}>
+                  {folderName ?? 'No folder chosen'}
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    variant="secondary-outline"
+                    onClick={() => { void handlePick(row.kind) }}
+                    disabled={!supported || busyKind !== null}
+                    className="flex-1"
+                    leftIcon={<FolderOpen size={16} />}
+                  >
+                    {busy ? 'Choosing...' : folderName ? 'Change folder' : 'Choose folder'}
+                  </Button>
+                  {folderName && (
+                    <Button
+                      variant="ghost"
+                      onClick={() => { void handleClear(row.kind) }}
+                      disabled={busyKind !== null}
+                    >
+                      Clear
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

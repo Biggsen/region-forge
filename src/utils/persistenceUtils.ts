@@ -47,6 +47,13 @@ export type AdvancedPanelSectionsState = {
   isRegionThemeExpanded: boolean
   isLoreInstructionsExpanded: boolean
   isAmpActivationExpanded: boolean
+  isSettingsExpanded: boolean
+  isWorldRegionsCategoryExpanded: boolean
+  isExplorationCategoryExpanded: boolean
+  isBiomeDataCategoryExpanded: boolean
+  isLoreCategoryExpanded: boolean
+  isAmpsCategoryExpanded: boolean
+  isConfigurationCategoryExpanded: boolean
 }
 
 /** Pre–Phase-1 `structureType` string; normalize to `STRUCTURE_TYPES.JUNGLE_TEMPLE` on load. */
@@ -477,6 +484,13 @@ export function loadAdvancedPanelSectionsState(defaultState: AdvancedPanelSectio
       isRegionThemeExpanded: typeof parsed.isRegionThemeExpanded === 'boolean' ? parsed.isRegionThemeExpanded : defaultState.isRegionThemeExpanded,
       isLoreInstructionsExpanded: typeof parsed.isLoreInstructionsExpanded === 'boolean' ? parsed.isLoreInstructionsExpanded : defaultState.isLoreInstructionsExpanded,
       isAmpActivationExpanded: typeof parsed.isAmpActivationExpanded === 'boolean' ? parsed.isAmpActivationExpanded : defaultState.isAmpActivationExpanded,
+      isSettingsExpanded: typeof parsed.isSettingsExpanded === 'boolean' ? parsed.isSettingsExpanded : defaultState.isSettingsExpanded,
+      isWorldRegionsCategoryExpanded: typeof parsed.isWorldRegionsCategoryExpanded === 'boolean' ? parsed.isWorldRegionsCategoryExpanded : defaultState.isWorldRegionsCategoryExpanded,
+      isExplorationCategoryExpanded: typeof parsed.isExplorationCategoryExpanded === 'boolean' ? parsed.isExplorationCategoryExpanded : defaultState.isExplorationCategoryExpanded,
+      isBiomeDataCategoryExpanded: typeof parsed.isBiomeDataCategoryExpanded === 'boolean' ? parsed.isBiomeDataCategoryExpanded : defaultState.isBiomeDataCategoryExpanded,
+      isLoreCategoryExpanded: typeof parsed.isLoreCategoryExpanded === 'boolean' ? parsed.isLoreCategoryExpanded : defaultState.isLoreCategoryExpanded,
+      isAmpsCategoryExpanded: typeof parsed.isAmpsCategoryExpanded === 'boolean' ? parsed.isAmpsCategoryExpanded : defaultState.isAmpsCategoryExpanded,
+      isConfigurationCategoryExpanded: typeof parsed.isConfigurationCategoryExpanded === 'boolean' ? parsed.isConfigurationCategoryExpanded : defaultState.isConfigurationCategoryExpanded,
     }
   } catch (error) {
     console.error('Failed to load advanced panel sections state:', error)
