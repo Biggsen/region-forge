@@ -2543,6 +2543,7 @@ export function AdvancedPanel() {
             name={sub.name}
             structureKey={sub.id}
             session={editingBoundary.session}
+            dimension={dimension}
             previewIndex={Math.max(0, previewIndex)}
             previewCount={previewFamily.length}
             onPreviewStep={delta => {

@@ -9,12 +9,14 @@ import {
   validateStructureBoundary,
   type BoundaryPoint
 } from '../utils/structureBoundary'
+import type { Dimension } from '../utils/dimensionUtils'
 
 const CANVAS_WIDTH = 520
 const CANVAS_HEIGHT = 360
 const VERTEX_HIT_PX = 8
 const EDGE_HIT_PX = 7
-const WORLD_BOUND = 1000
+const NETHER_WORLD_BOUND = 1000
+const OVERWORLD_WORLD_BOUND = 4000
 
 export type StructureBoundaryEditorValue = {
   x: number
@@ -30,6 +32,7 @@ type StructureBoundaryEditorModalProps = {
   name: string
   structureKey: string
   session: 'edit' | 'preview'
+  dimension: Dimension
   initial: StructureBoundaryEditorValue
   previewIndex?: number
   previewCount?: number
@@ -38,8 +41,8 @@ type StructureBoundaryEditorModalProps = {
   onSave: (value: StructureBoundaryEditorValue) => string | null
 }
 
-function isInsideWorldBound(x: number, z: number): boolean {
-  return x >= -WORLD_BOUND && x <= WORLD_BOUND && z >= -WORLD_BOUND && z <= WORLD_BOUND
+function isInsideWorldBound(x: number, z: number, worldBound: number): boolean {
+  return x >= -worldBound && x <= worldBound && z >= -worldBound && z <= worldBound
 }
 
 function parseOptionalInt(value: string): number | undefined | null {
@@ -60,6 +63,7 @@ export function StructureBoundaryEditorModal({
   name,
   structureKey,
   session,
+  dimension,
   initial,
   previewIndex = 0,
   previewCount = 0,
@@ -101,6 +105,11 @@ export function StructureBoundaryEditorModal({
   const isPreviewSession = session === 'preview'
   const isEditing = session === 'edit' || previewEditing
   const canStepPreview = isPreviewSession && !previewEditing && previewCount > 1
+  const isNetherPreview = dimension === 'nether'
+  const worldBound = isNetherPreview ? NETHER_WORLD_BOUND : OVERWORLD_WORLD_BOUND
+  const insideFill = isNetherPreview ? '#dc2626' : '#166534'
+  const insideVertexFill = isNetherPreview ? '#fecaca' : '#bbf7d0'
+  const insideVertexStroke = isNetherPreview ? '#450a0a' : '#14532d'
 
   const initialRef = useRef(initial)
   initialRef.current = initial
@@ -181,9 +190,9 @@ export function StructureBoundaryEditorModal({
     ctx.fillStyle = '#000000'
     ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT)
 
-    const boundMin = previewToCanvas(-WORLD_BOUND, -WORLD_BOUND)
-    const boundMax = previewToCanvas(WORLD_BOUND, WORLD_BOUND)
-    ctx.fillStyle = '#dc2626'
+    const boundMin = previewToCanvas(-worldBound, -worldBound)
+    const boundMax = previewToCanvas(worldBound, worldBound)
+    ctx.fillStyle = insideFill
     ctx.fillRect(boundMin.x, boundMin.y, boundMax.x - boundMin.x, boundMax.y - boundMin.y)
 
     const traceRing = (ring: BoundaryPoint[]) => {
@@ -234,10 +243,10 @@ export function StructureBoundaryEditorModal({
         const canvasPoint = previewToCanvas(preview.x, preview.y)
         ctx.beginPath()
         ctx.arc(canvasPoint.x, canvasPoint.y, index === selectedIndex ? 6 : 4, 0, Math.PI * 2)
-        const inside = isInsideWorldBound(point.x, point.z)
-        ctx.fillStyle = index === selectedIndex ? '#fbbf24' : inside ? '#fecaca' : '#000000'
+        const inside = isInsideWorldBound(point.x, point.z, worldBound)
+        ctx.fillStyle = index === selectedIndex ? '#fbbf24' : inside ? insideVertexFill : '#000000'
         ctx.fill()
-        ctx.strokeStyle = inside ? '#450a0a' : '#f8fafc'
+        ctx.strokeStyle = inside ? insideVertexStroke : '#f8fafc'
         ctx.lineWidth = 1
         ctx.stroke()
       })
@@ -258,7 +267,7 @@ export function StructureBoundaryEditorModal({
         ctx.stroke()
       }
     }
-  }, [isOpen, points, originalPoints, showOriginalShape, selectedIndex, view, locX, locZ, worldToPreview, previewToCanvas, isEditing])
+  }, [isOpen, points, originalPoints, showOriginalShape, selectedIndex, view, locX, locZ, worldToPreview, previewToCanvas, isEditing, worldBound, insideFill, insideVertexFill, insideVertexStroke])
 
   const hitVertex = (cx: number, cy: number): number | null => {
     for (let i = 0; i < points.length; i++) {
@@ -519,9 +528,12 @@ export function StructureBoundaryEditorModal({
     if (isPreviewSession) setPreviewEditing(false)
   }
 
+  const insideHint = isNetherPreview
+    ? 'Red is inside X/Z ±1000. Black is outside.'
+    : 'Green is inside X/Z ±4000. Black is outside.'
   const hint = isEditing
-    ? 'Red is inside X/Z ±1000. Black is outside. Drag vertices to move them. Click an edge to add a vertex. Double-click a vertex to remove it. Drag empty space or hold Space to pan, and use the wheel to zoom.'
-    : 'Red is inside X/Z ±1000. Black is outside. Left and right arrows move through this structure family. Drag or hold Space to pan, and use the wheel to zoom.'
+    ? `${insideHint} Drag vertices to move them. Click an edge to add a vertex. Double-click a vertex to remove it. Drag empty space or hold Space to pan, and use the wheel to zoom.`
+    : `${insideHint} Left and right arrows move through this structure family. Drag or hold Space to pan, and use the wheel to zoom.`
 
   const canvasCursor = isPanning ? 'cursor-grabbing' : isSpacePressed || !isEditing ? 'cursor-grab' : 'cursor-crosshair'
 
