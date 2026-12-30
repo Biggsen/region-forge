@@ -2,6 +2,7 @@ import { MapState, Region, HighlightMode, StructureType, STRUCTURE_TYPES } from 
 import { clearDanglingLocationClues, normalizeAmpActivation } from './ampActivationUtils'
 import { validateImageDimensions } from './imageValidation'
 import { sanitizeStructureBoundaryFields } from './structureBoundary'
+import { clearAllSaveFolders } from './saveFolderAccess'
 
 export interface ImageDetails {
   seed?: string
@@ -83,6 +84,20 @@ export function migrateRegionsForLegacyStructureIds(regions: Region[]): Region[]
 export const YAML_RELEASES_STORAGE_KEY = 'mc-region-maker-yaml-releases'
 export const SPAWN_STORAGE_KEY = 'mc-region-maker-spawn'
 
+export const DEFAULT_EXPORT_SETTINGS: ExportSettings = {
+  includeVillages: false,
+  includeStructures: true,
+  includeHeartRegions: false,
+  includeNerveRegions: false,
+  includeSoulRegions: false,
+  includeSpawnRegion: true,
+  useModernWorldHeight: true,
+  useGreetingsAndFarewells: false,
+  greetingSize: 'large',
+  includeChallengeLevelSubheading: false,
+  excludeDescriptionsFromRegionsMeta: false,
+}
+
 const STORAGE_KEYS = {
   MAP_STATE: 'mc-region-maker-map-state',
   REGIONS: 'mc-region-maker-regions',
@@ -101,6 +116,19 @@ const STORAGE_KEYS = {
   YAML_RELEASES: YAML_RELEASES_STORAGE_KEY,
   SPAWN: SPAWN_STORAGE_KEY
 }
+
+const PROJECT_STORAGE_KEYS = [
+  STORAGE_KEYS.MAP_STATE,
+  STORAGE_KEYS.REGIONS,
+  STORAGE_KEYS.SELECTED_REGION,
+  STORAGE_KEYS.IMAGE_DETAILS,
+  STORAGE_KEYS.WORLD_NAME,
+  STORAGE_KEYS.WORLD_TYPE,
+  STORAGE_KEYS.WORLD_SEED,
+  STORAGE_KEYS.EXPORT_SETTINGS,
+  STORAGE_KEYS.YAML_RELEASES,
+  STORAGE_KEYS.SPAWN,
+] as const
 
 // Get image source URL for storage
 export function getImageSource(image: HTMLImageElement): string {
@@ -518,6 +546,21 @@ export function loadYamlReleaseState(): { projectId: string; releases: unknown[]
 
 export function saveYamlReleaseState(state: { projectId: string; releases: unknown[] }): void {
   localStorage.setItem(STORAGE_KEYS.YAML_RELEASES, JSON.stringify(state))
+}
+
+export function clearProjectSavedData(): void {
+  PROJECT_STORAGE_KEYS.forEach(key => {
+    localStorage.removeItem(key)
+  })
+}
+
+export async function flushProjectBrowserData(): Promise<void> {
+  clearProjectSavedData()
+  await clearAllSaveFolders()
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('exportSettingsUpdated'))
+    window.dispatchEvent(new Event('imageDetailsUpdated'))
+  }
 }
 
 // Clear all saved data

@@ -2,38 +2,52 @@ import { useState, useCallback, useEffect, useRef } from 'react'
 import { MapState } from '../types'
 import { saveMapState, loadMapState } from '../utils/persistenceUtils'
 
+const DEFAULT_MAP_STATE: MapState = {
+  image: null,
+  terrainImage: null,
+  biomeImage: null,
+  terrainVisible: true,
+  terrainOpacity: 1,
+  biomeVisible: true,
+  biomeOpacity: 0.8,
+  scale: 1,
+  offsetX: 0,
+  offsetY: 0,
+  isDragging: false,
+  lastMousePos: null,
+  originSelected: false,
+  originOffset: null,
+  imageOpacity: 1
+}
+
 export function useMapState() {
   const isHydratedRef = useRef(false)
+  const hydrationGenerationRef = useRef(0)
   const latestMapStateRef = useRef<MapState | null>(null)
-  const [mapState, setMapState] = useState<MapState>({
-    image: null,
-    terrainImage: null,
-    biomeImage: null,
-    terrainVisible: true,
-    terrainOpacity: 1,
-    biomeVisible: true,
-    biomeOpacity: 0.8,
-    scale: 1,
-    offsetX: 0,
-    offsetY: 0,
-    isDragging: false,
-    lastMousePos: null,
-    originSelected: false,
-    originOffset: null,
-    imageOpacity: 1
-  })
+  const [mapState, setMapState] = useState<MapState>(DEFAULT_MAP_STATE)
 
   // Load saved state on mount
   useEffect(() => {
+    const generation = hydrationGenerationRef.current
     const loadSavedState = async () => {
       const savedState = await loadMapState()
+      if (generation !== hydrationGenerationRef.current) return
       if (savedState) {
         setMapState(savedState)
       }
     }
     loadSavedState().finally(() => {
-      isHydratedRef.current = true
+      if (generation === hydrationGenerationRef.current) {
+        isHydratedRef.current = true
+      }
     })
+  }, [])
+
+  const resetMapState = useCallback(() => {
+    hydrationGenerationRef.current += 1
+    isHydratedRef.current = true
+    latestMapStateRef.current = DEFAULT_MAP_STATE
+    setMapState(DEFAULT_MAP_STATE)
   }, [])
 
   latestMapStateRef.current = mapState
@@ -173,6 +187,7 @@ export function useMapState() {
 
   return {
     mapState,
+    resetMapState,
     setImage,
     setTerrainImage,
     setBiomeImage,

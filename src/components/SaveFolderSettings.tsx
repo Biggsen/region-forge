@@ -6,6 +6,7 @@ import {
   isSaveFolderAccessSupported,
   loadSaveFolderNames,
   pickSaveFolder,
+  SAVE_FOLDERS_UPDATED_EVENT,
   type SaveFolderKind,
   type SaveFolderNames,
 } from '../utils/saveFolderAccess'
@@ -35,11 +36,16 @@ export function SaveFolderSettings({ expanded, onToggleExpanded, onShowToast }: 
 
   useEffect(() => {
     let cancelled = false
-    loadSaveFolderNames().then((names) => {
-      if (!cancelled) setFolderNames(names)
-    })
+    const refresh = () => {
+      loadSaveFolderNames().then((names) => {
+        if (!cancelled) setFolderNames(names)
+      })
+    }
+    refresh()
+    window.addEventListener(SAVE_FOLDERS_UPDATED_EVENT, refresh)
     return () => {
       cancelled = true
+      window.removeEventListener(SAVE_FOLDERS_UPDATED_EVENT, refresh)
     }
   }, [])
 

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  clearAllSaveFolders,
   clearSaveFolder,
   formatSavedFilesToast,
   loadSaveFolderNames,
@@ -24,6 +25,7 @@ function installMemoryIndexedDB(store: MemoryStore) {
           get: (key: string) => { onsuccess: (() => void) | null; onerror: (() => void) | null; result: unknown }
           put: (value: unknown, key: string) => void
           delete: (key: string) => void
+          clear: () => void
         }
       } = {
         oncomplete: null,
@@ -45,6 +47,10 @@ function installMemoryIndexedDB(store: MemoryStore) {
           },
           delete: (key: string) => {
             store.delete(key)
+            queueMicrotask(() => tx.oncomplete?.())
+          },
+          clear: () => {
+            store.clear()
             queueMicrotask(() => tx.oncomplete?.())
           },
         }),
@@ -147,5 +153,31 @@ describe('save folder access', () => {
     await pickSaveFolder('saveProject')
     await clearSaveFolder('saveProject')
     await expect(loadSaveFolderNames()).resolves.toMatchObject({ saveProject: null })
+  })
+
+  it('clears every chosen folder', async () => {
+    const projectHandle = createDirectoryHandle('Projects', new Map())
+    const regionsHandle = createDirectoryHandle('Regions', new Map())
+    const metaHandle = createDirectoryHandle('Meta', new Map())
+    vi.stubGlobal('showDirectoryPicker', vi.fn()
+      .mockResolvedValueOnce(projectHandle)
+      .mockResolvedValueOnce(regionsHandle)
+      .mockResolvedValueOnce(metaHandle))
+
+    await pickSaveFolder('saveProject')
+    await pickSaveFolder('exportRegions')
+    await pickSaveFolder('exportMeta')
+    await expect(loadSaveFolderNames()).resolves.toEqual({
+      saveProject: 'Projects',
+      exportRegions: 'Regions',
+      exportMeta: 'Meta',
+    })
+
+    await clearAllSaveFolders()
+    await expect(loadSaveFolderNames()).resolves.toEqual({
+      saveProject: null,
+      exportRegions: null,
+      exportMeta: null,
+    })
   })
 })

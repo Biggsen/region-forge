@@ -1,14 +1,17 @@
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
 
 const WORLD_NAME_STORAGE_KEY = 'mc-region-maker-world-name'
 
 export function useWorldName() {
   const [worldName, setWorldName] = useState('world')
+  const hydrationGenerationRef = useRef(0)
 
   // Load world name from localStorage on mount
   useEffect(() => {
+    const generation = hydrationGenerationRef.current
     try {
       const savedWorldName = localStorage.getItem(WORLD_NAME_STORAGE_KEY)
+      if (generation !== hydrationGenerationRef.current) return
       if (savedWorldName) {
         setWorldName(savedWorldName)
       }
@@ -18,6 +21,7 @@ export function useWorldName() {
   }, [])
 
   const updateWorldName = useCallback((newName: string) => {
+    hydrationGenerationRef.current += 1
     setWorldName(newName)
     
     // Save to localStorage

@@ -20,5 +20,9 @@ export function useBiomeLabelVisibility() {
     [hiddenBiomes]
   )
 
-  return { hiddenBiomes, toggleBiomeLabel, isBiomeLabelHidden }
+  const clearHiddenBiomes = useCallback(() => {
+    setHiddenBiomes(new Set())
+  }, [])
+
+  return { hiddenBiomes, toggleBiomeLabel, isBiomeLabelHidden, clearHiddenBiomes }
 }

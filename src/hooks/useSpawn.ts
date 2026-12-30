@@ -55,6 +55,7 @@ const INITIAL_SPAWN_STATE: SpawnState = {
 export function useSpawn() {
   const [spawnState, setSpawnState] = useState<SpawnState>(INITIAL_SPAWN_STATE)
   const spawnStateRef = useRef(spawnState)
+  const hydrationGenerationRef = useRef(0)
   spawnStateRef.current = spawnState
 
   const commitSpawnState = useCallback((next: SpawnState) => {
@@ -65,7 +66,9 @@ export function useSpawn() {
 
   // Load spawn coordinates and radius from localStorage on mount
   useEffect(() => {
+    const generation = hydrationGenerationRef.current
     const stored = readStoredSpawn()
+    if (generation !== hydrationGenerationRef.current) return
     if (!stored) return
     const next: SpawnState = {
       coordinates: stored.coordinates,
@@ -97,6 +100,7 @@ export function useSpawn() {
   }, [commitSpawnState])
 
   const replaceSpawn = useCallback((spawnCoordinates: ProjectSpawnCoordinates) => {
+    hydrationGenerationRef.current += 1
     const imported = spawnFromProjectFile(spawnCoordinates)
     commitSpawnState({
       coordinates: imported.coordinates,

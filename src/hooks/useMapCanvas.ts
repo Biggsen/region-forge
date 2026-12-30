@@ -65,6 +65,18 @@ export function useMapCanvas() {
     setPlacingLabelRegionId(null)
   }, [])
 
+  const resetMapCanvasModes = useCallback(() => {
+    setIsSettingCenterPoint(false)
+    setCenterPointRegionId(null)
+    setIsSettingNervePoint(false)
+    setNervePointRegionId(null)
+    setIsSettingSoulPoint(false)
+    setSoulPointRegionId(null)
+    setIsPlacingLabel(false)
+    setPlacingLabelRegionId(null)
+    setIsWarping(false)
+  }, [])
+
   return {
     isSettingCenterPoint,
     centerPointRegionId,
@@ -87,6 +99,7 @@ export function useMapCanvas() {
     warpRadius,
     setWarpRadius,
     warpStrength,
-    setWarpStrength
+    setWarpStrength,
+    resetMapCanvasModes
   }
 }

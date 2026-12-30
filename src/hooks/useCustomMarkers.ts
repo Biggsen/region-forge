@@ -38,6 +38,12 @@ export function useCustomMarkers() {
     setShowOrphanedVillages(prev => !prev)
   }, [])
 
+  const resetCustomMarkers = useCallback(() => {
+    setCustomMarker(null)
+    setOrphanedVillageMarkers([])
+    setShowOrphanedVillages(true)
+  }, [])
+
   return {
     customMarker,
     orphanedVillageMarkers,
@@ -46,6 +52,7 @@ export function useCustomMarkers() {
     addOrphanedVillageMarkers,
     clearMarker,
     clearOrphanedVillageMarkers,
-    toggleShowOrphanedVillages
+    toggleShowOrphanedVillages,
+    resetCustomMarkers
   }
 }

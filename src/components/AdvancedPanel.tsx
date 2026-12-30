@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useAppContext } from '../context/AppContext'
 import { importMapData } from '../utils/exportUtils'
 import { clearSavedData, loadStructureTableSort, saveStructureTableSort, loadAdvancedPanelSectionsState, saveAdvancedPanelSectionsState } from '../utils/persistenceUtils'
+import { clearAllSaveFolders } from '../utils/saveFolderAccess'
 import { scanBiomes, scanBiomesFullImage, getGroupedLandVsSea } from '../utils/biomeScanner'
 import { ChallengeLevel, Region, StructureType, STRUCTURE_TYPES } from '../types'
 import { isStructureTypeAllowed, structureTypesForDimension } from '../utils/structureCompatibility'
@@ -743,7 +744,9 @@ export function AdvancedPanel() {
 
   const handleConfirmClearData = () => {
     clearSavedData()
-    window.location.reload()
+    void clearAllSaveFolders().finally(() => {
+      window.location.reload()
+    })
   }
 
   return (

@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
 import { Region, ChallengeLevel, StructureType, STRUCTURE_TYPES, type AmpKind } from '../types'
 import { DEFAULT_EDIT_MODE, editModeForMove, editModeForSplit } from '../utils/editModeUtils'
 import { useRegionHighlight } from './useRegionHighlight'
@@ -23,6 +23,7 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
   const [hoveredRegionId, setHoveredRegionId] = useState<string | null>(null)
   const [isInitialized, setIsInitialized] = useState(false)
   const [isolatedRegionId, setIsolatedRegionId] = useState<string | null>(null)
+  const hydrationGenerationRef = useRef(0)
 
   const highlight = useRegionHighlight()
   const editModeApi = useRegionEditMode()
@@ -30,6 +31,7 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
 
   // Load saved data on mount
   useEffect(() => {
+    const generation = hydrationGenerationRef.current
     const savedRegions = loadRegions()
     const savedSelectedRegion = loadSelectedRegion()
     
@@ -59,6 +61,11 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
       scaleFactor: region.scaleFactor || 1.0, // Default to 100% scale
       labelPosition: region.labelPosition ?? null
     }))
+
+    if (generation !== hydrationGenerationRef.current) {
+      setIsInitialized(true)
+      return
+    }
     
     setRegions(migratedRegions)
     setSelectedRegionId(savedSelectedRegion)
@@ -153,7 +160,9 @@ export function useRegions(dimension: 'overworld' | 'nether' | 'end' = 'overworl
   }, [regions, dimension])
 
   const replaceRegions = useCallback((newRegions: Region[]) => {
+    hydrationGenerationRef.current += 1
     setRegions(migrateRegionsForLegacyStructureIds(newRegions))
+    setIsInitialized(true)
   }, [])
 
   const startEditMode = useCallback((regionId: string) => {

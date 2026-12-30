@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { useAppContext } from '../context/AppContext'
 import { useAdvancedFeatures } from '../hooks/useAdvancedFeatures'
 import { exportRegionsYAML, exportTestRegionsYAML, exportRegionsMetaYAML, buildRegionsYamlBody } from '../utils/exportUtils'
-import { loadExportSettings, saveExportSettings } from '../utils/persistenceUtils'
+import { DEFAULT_EXPORT_SETTINGS, loadExportSettings, saveExportSettings } from '../utils/persistenceUtils'
 import { getSpawnExportData } from '../utils/spawnUtils'
 import { latestVerifiedRelease, readReleaseState, sha256Hex, type ReleaseDescriptionContext } from '../utils/yamlRelease'
 import { BaseModal } from './BaseModal'
@@ -61,8 +61,7 @@ export function ExportPanel() {
   }, [])
 
   const applyExportSettingsFromStorage = useCallback(() => {
-    const saved = loadExportSettings()
-    if (!saved) return
+    const saved = loadExportSettings() ?? DEFAULT_EXPORT_SETTINGS
     setIncludeVillages(saved.includeVillages)
     setIncludeStructures(saved.includeStructures ?? true)
     setIncludeHeartRegions(saved.includeHeartRegions)

@@ -74,9 +74,7 @@ export function MapLoaderControls({ onShowImportConfirmation }: MapLoaderControl
       return
     }
     const savedDetails = loadImageDetails()
-    if (savedDetails) {
-      setLoadedMapDetails(savedDetails)
-    }
+    setLoadedMapDetails(savedDetails)
   }, [mapState.mapState.terrainImage, mapState.mapState.biomeImage, mapState.mapState.image])
 
   // Save image details whenever they change

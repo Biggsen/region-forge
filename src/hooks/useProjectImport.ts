@@ -1,7 +1,14 @@
 import { useRef, useCallback, useState } from 'react'
 import { useAppContext } from '../context/AppContext'
 import { importMapData, loadImageFromSrc, loadImageFromBase64, type MapExportData } from '../utils/exportUtils'
-import { loadImageDetails, saveImageDetails, saveExportSettings, type ImageDetails, type ExportSettings } from '../utils/persistenceUtils'
+import {
+  DEFAULT_EXPORT_SETTINGS,
+  flushProjectBrowserData,
+  saveExportSettings,
+  saveImageDetails,
+  type ExportSettings,
+  type ImageDetails,
+} from '../utils/persistenceUtils'
 import { validateImageDimensions } from '../utils/imageValidation'
 import { getValidDimension } from '../utils/dimensionUtils'
 import {
@@ -17,11 +24,35 @@ export interface UseProjectImportOptions {
   replaceReleaseState: (state: YamlReleaseState) => void
 }
 
+function sanitizeImportedExportSettings(
+  exportSettings: ExportSettings & { randomMobSpawn?: boolean }
+): ExportSettings {
+  const { randomMobSpawn: _rm, ...sanitized } = exportSettings
+  const s = sanitized as Partial<ExportSettings>
+  return {
+    ...DEFAULT_EXPORT_SETTINGS,
+    ...(sanitized as ExportSettings),
+    excludeDescriptionsFromRegionsMeta: s.excludeDescriptionsFromRegionsMeta ?? false,
+    includeNerveRegions: s.includeNerveRegions ?? false,
+    includeSoulRegions: s.includeSoulRegions ?? false,
+  }
+}
+
 export function useProjectImport({
   markAsSaved,
   replaceReleaseState,
 }: UseProjectImportOptions) {
-  const { regions, mapState, worldName, spawn, seedInfo, toast } = useAppContext()
+  const {
+    regions,
+    mapState,
+    worldName,
+    spawn,
+    seedInfo,
+    toast,
+    customMarkers,
+    mapCanvas,
+    biomeLabelVisibility,
+  } = useAppContext()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [pendingImport, setPendingImport] = useState<{
     data: MapExportData
@@ -29,7 +60,42 @@ export function useProjectImport({
     message: string
   } | null>(null)
 
+  const resetLiveProjectState = useCallback(() => {
+    mapState.resetMapState()
+    regions.replaceRegions([])
+    regions.setSelectedRegionId(null)
+    regions.setHoveredRegionId(null)
+    regions.setIsolatedRegionId(null)
+    regions.cancelDrawingRegion()
+    regions.stopEditMode()
+    spawn.replaceSpawn(null)
+    spawn.cancelPlacingSpawn()
+    worldName.updateWorldName('world')
+    seedInfo.replaceSeedInfo({})
+    customMarkers.resetCustomMarkers()
+    mapCanvas.resetMapCanvasModes()
+    biomeLabelVisibility.clearHiddenBiomes()
+  }, [regions, mapState, worldName, spawn, seedInfo, customMarkers, mapCanvas, biomeLabelVisibility])
+
   const applyImportedProject = useCallback(async (importData: MapExportData, releaseState: YamlReleaseState) => {
+    try {
+      replaceReleaseState(releaseState)
+    } catch (error) {
+      toast.showToast('Could not save release history, so the project was not loaded.', 'error')
+      console.error('Import error:', error)
+      return
+    }
+
+    resetLiveProjectState()
+
+    try {
+      await flushProjectBrowserData()
+    } catch (error) {
+      toast.showToast('Could not clear the previous project data, so the project was not loaded.', 'error')
+      console.error('Import error:', error)
+      return
+    }
+
     try {
       replaceReleaseState(releaseState)
     } catch (error) {
@@ -100,9 +166,7 @@ export function useProjectImport({
       mapState.setScale(importData.mapState.scale)
       mapState.setOffset(importData.mapState.offsetX, importData.mapState.offsetY)
       mapState.setOriginSelected(importData.mapState.originSelected)
-      if (importData.mapState.originOffset) {
-        mapState.setOriginOffset(importData.mapState.originOffset)
-      }
+      mapState.setOriginOffset(importData.mapState.originOffset ?? null)
 
       regions.replaceRegions(importData.regions)
       regions.setSelectedRegionId(null)
@@ -110,36 +174,31 @@ export function useProjectImport({
 
       spawn.replaceSpawn(importData.spawnCoordinates ?? null)
 
-      seedInfo.updateSeedInfo({
+      seedInfo.replaceSeedInfo({
         seed: importData.seed,
         dimension: getValidDimension(importData.dimension || importData.worldType)
       })
 
-      const currentDetails = loadImageDetails() || {}
-      const updatedDetails: ImageDetails = { ...currentDetails }
+      const importedDetails: ImageDetails = {}
       if (importData.worldSize !== undefined) {
-        updatedDetails.worldSize = importData.worldSize
-      } else {
-        delete updatedDetails.worldSize
+        importedDetails.worldSize = importData.worldSize
       }
       if (importData.imageSize !== undefined) {
-        updatedDetails.imageSize = importData.imageSize
-      } else {
-        delete updatedDetails.imageSize
+        importedDetails.imageSize = importData.imageSize
       }
-      saveImageDetails(updatedDetails)
+      if (importData.seed !== undefined) {
+        importedDetails.seed = importData.seed
+      }
+      importedDetails.dimension = getValidDimension(importData.dimension || importData.worldType)
+      saveImageDetails(importedDetails)
+      window.dispatchEvent(new Event('imageDetailsUpdated'))
 
-      if (importData.exportSettings) {
-        const { randomMobSpawn: _rm, ...sanitized } = importData.exportSettings as ExportSettings & { randomMobSpawn?: boolean }
-        const s = sanitized as Partial<ExportSettings>
-        saveExportSettings({
-          ...(sanitized as ExportSettings),
-          excludeDescriptionsFromRegionsMeta: s.excludeDescriptionsFromRegionsMeta ?? false,
-          includeNerveRegions: s.includeNerveRegions ?? false,
-          includeSoulRegions: s.includeSoulRegions ?? false
-        })
-        window.dispatchEvent(new Event('exportSettingsUpdated'))
-      }
+      saveExportSettings(
+        importData.exportSettings
+          ? sanitizeImportedExportSettings(importData.exportSettings as ExportSettings & { randomMobSpawn?: boolean })
+          : DEFAULT_EXPORT_SETTINGS
+      )
+      window.dispatchEvent(new Event('exportSettingsUpdated'))
 
       markAsSaved()
       toast.showToast('Project file loaded successfully', 'success')
@@ -147,7 +206,17 @@ export function useProjectImport({
       toast.showToast('Failed to load project file. Please make sure it\'s a valid project file.', 'error')
       console.error('Import error:', error)
     }
-  }, [regions, mapState, worldName, spawn, seedInfo, toast, markAsSaved, replaceReleaseState])
+  }, [
+    regions,
+    mapState,
+    worldName,
+    spawn,
+    seedInfo,
+    toast,
+    markAsSaved,
+    replaceReleaseState,
+    resetLiveProjectState,
+  ])
 
   const handleFileImport = useCallback(async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]

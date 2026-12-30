@@ -21,8 +21,15 @@ const PICKER_IDS: Record<SaveFolderKind, string> = {
 
 const memoryHandles = new Map<SaveFolderKind, FileSystemDirectoryHandle>()
 
+export const SAVE_FOLDERS_UPDATED_EVENT = 'saveFoldersUpdated'
+
 export function isSaveFolderAccessSupported(): boolean {
   return typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function'
+}
+
+function notifySaveFoldersUpdated(): void {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new Event(SAVE_FOLDERS_UPDATED_EVENT))
 }
 
 export function formatSavedFilesToast(filenames: string[], folderName: string): string {
@@ -96,6 +103,20 @@ async function idbDelete(kind: SaveFolderKind): Promise<void> {
       tx.oncomplete = () => resolve()
       tx.onerror = () => reject(tx.error ?? new Error('Could not clear folder'))
       tx.objectStore(STORE_NAME).delete(kind)
+    })
+  } finally {
+    db.close()
+  }
+}
+
+async function idbClear(): Promise<void> {
+  const db = await openDatabase()
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite')
+      tx.oncomplete = () => resolve()
+      tx.onerror = () => reject(tx.error ?? new Error('Could not clear folders'))
+      tx.objectStore(STORE_NAME).clear()
     })
   } finally {
     db.close()
@@ -209,6 +230,16 @@ export async function pickSaveFolder(kind: SaveFolderKind): Promise<string | nul
 
 export async function clearSaveFolder(kind: SaveFolderKind): Promise<void> {
   await deleteStoredHandle(kind)
+}
+
+export async function clearAllSaveFolders(): Promise<void> {
+  memoryHandles.clear()
+  try {
+    await idbClear()
+  } catch (error) {
+    console.error('Failed to clear save folders:', error)
+  }
+  notifySaveFoldersUpdated()
 }
 
 export async function saveFilesToConfiguredFolder(
