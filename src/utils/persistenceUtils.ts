@@ -3,6 +3,12 @@ import { clearDanglingLocationClues, normalizeAmpActivation } from './ampActivat
 import { validateImageDimensions } from './imageValidation'
 import { sanitizeStructureBoundaryFields } from './structureBoundary'
 import { clearAllSaveFolders } from './saveFolderAccess'
+import {
+  defaultXaeroExportPreferences,
+  isXaeroColorId,
+  XAERO_FAMILY_IDS,
+  type XaeroExportPreferences,
+} from './xaeroWaypointExport'
 
 export interface ImageDetails {
   seed?: string
@@ -114,7 +120,8 @@ const STORAGE_KEYS = {
   STRUCTURE_TABLE_SORT: 'mc-region-maker-structure-table-sort',
   ADVANCED_PANEL_SECTIONS: 'mc-region-maker-advanced-panel-sections',
   YAML_RELEASES: YAML_RELEASES_STORAGE_KEY,
-  SPAWN: SPAWN_STORAGE_KEY
+  SPAWN: SPAWN_STORAGE_KEY,
+  XAERO_EXPORT_SETTINGS: 'mc-region-maker-xaero-export-settings',
 }
 
 const PROJECT_STORAGE_KEYS = [
@@ -371,6 +378,45 @@ export function saveExportSettings(settings: ExportSettings): void {
     localStorage.setItem(STORAGE_KEYS.EXPORT_SETTINGS, JSON.stringify(settings))
   } catch (error) {
     console.error('Failed to save export settings:', error)
+  }
+}
+
+export const XAERO_EXPORT_SETTINGS_STORAGE_KEY = STORAGE_KEYS.XAERO_EXPORT_SETTINGS
+
+function sanitizeXaeroExportPreferences(raw: unknown): XaeroExportPreferences {
+  const defaults = defaultXaeroExportPreferences()
+  if (!raw || typeof raw !== 'object') return defaults
+  const parsed = raw as Partial<XaeroExportPreferences>
+  const selectedFamilies = { ...defaults.selectedFamilies }
+  const colors = { ...defaults.colors }
+  for (const family of XAERO_FAMILY_IDS) {
+    const selected = parsed.selectedFamilies?.[family]
+    if (typeof selected === 'boolean') selectedFamilies[family] = selected
+    const color = parsed.colors?.[family]
+    if (isXaeroColorId(color)) colors[family] = color
+  }
+  return { selectedFamilies, colors }
+}
+
+export function loadXaeroExportPreferences(): XaeroExportPreferences {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEYS.XAERO_EXPORT_SETTINGS)
+    if (!saved) return defaultXaeroExportPreferences()
+    return sanitizeXaeroExportPreferences(JSON.parse(saved))
+  } catch (error) {
+    console.error('Failed to load Xaero export settings:', error)
+    return defaultXaeroExportPreferences()
+  }
+}
+
+export function saveXaeroExportPreferences(preferences: XaeroExportPreferences): void {
+  try {
+    localStorage.setItem(
+      STORAGE_KEYS.XAERO_EXPORT_SETTINGS,
+      JSON.stringify(sanitizeXaeroExportPreferences(preferences))
+    )
+  } catch (error) {
+    console.error('Failed to save Xaero export settings:', error)
   }
 }
 

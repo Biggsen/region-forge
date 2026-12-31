@@ -7,6 +7,7 @@ import { getSpawnExportData } from '../utils/spawnUtils'
 import { latestVerifiedRelease, readReleaseState, sha256Hex, type ReleaseDescriptionContext } from '../utils/yamlRelease'
 import { BaseModal } from './BaseModal'
 import { Button } from './Button'
+import { XaeroExportSection } from './XaeroExportSection'
 import { AlertCircle, Pencil } from 'lucide-react'
 
 export function ExportPanel() {
@@ -632,6 +633,8 @@ export function ExportPanel() {
               </Button>
             </div>
           )}
+
+          <XaeroExportSection />
         </div>
       </div>
 

@@ -168,7 +168,7 @@ export async function exportCompleteMap(
 }
 
 // Build filename prefix from world name, dimension and date (same pattern as project save)
-function exportFilenamePrefix(worldName: string, dimension: 'overworld' | 'nether' | 'end'): string {
+export function exportFilenamePrefix(worldName: string, dimension: 'overworld' | 'nether' | 'end'): string {
   const worldNameSlug = worldName.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase()
   const date = new Date().toISOString().split('T')[0]
   const dimensionSlug = dimension || 'overworld'
@@ -294,6 +294,16 @@ function downloadTextFile(content: string, filename: string, mime: string): void
   link.download = filename
   link.click()
   URL.revokeObjectURL(link.href)
+}
+
+export function downloadXaeroWaypointsFile(
+  content: string,
+  worldName: string,
+  dimension: 'overworld' | 'nether' | 'end'
+): string {
+  const filename = `${exportFilenamePrefix(worldName, dimension)}-xaero-waypoints.txt`
+  downloadTextFile(content, filename, 'text/plain')
+  return filename
 }
 
 async function chooseSaveDestination(
